@@ -1,13 +1,15 @@
 [
     {
-        "version": "1.3.3.0",
-        "date": "2026-12-02",
+        "version": "1.4.2.0",
+        "date": "2026-12-04",
         "changes": [
-            "Global: Initial release as Cat Tweaks.",
+            "Global: Built-in step by step Guide that walks you through each module.",
             "QuickLogin: One-click character buttons on the title screen, with a character picker that scans every data center.",
-            "QuickLogin: Choose how your characters are laid out: by region, one list, or your own custom groups.",
-            "AutoLogin: Logs a character in by itself when the game starts, and again after a restart.",
-            "AuthErrorRestart: Restarts the game after an authentication error, using your launcher or Dalamud's /xlrestart."
+            "QuickLogin: Pin your favourite characters and lay them out by region, in one list, or in your own custom groups.",
+            "AutoLogin: Logs a character in by itself when the game starts, and again after an automatic restart. Hold Shift to skip it.",
+            "AutoRelaunch: Restarts the game after a login error, using your launcher or Dalamud's /xlrestart, with configurable retries.",
+            "AbilityFix: Fixes your hotbar and abilities during level synced content.",
+            "LightManager (WIP): Change the lights of the world, player housing and various environment settings, and save your favourite looks as presets."
         ]
     }
 ]

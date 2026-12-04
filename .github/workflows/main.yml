@@ -43,9 +43,11 @@ jobs:
           $stage = Join-Path $PWD "stage"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
 
-          $files = "CatTweaks.dll", "CatTweaks.json", "CatTweaks.pdb", "ECommons.dll", "icon.png", "badge.png", "badge_grey.png", "README.md", "changelog.json"
+          # the .pdb is optional (the build does not always produce one), everything else must be present
+          $files = "CatTweaks.dll", "CatTweaks.json", "ECommons.dll", "icon.png", "badge.png", "badge_grey.png", "README.md", "changelog.json"
+          $optional = "CatTweaks.pdb"
 
-          foreach ($f in $files) {
+          foreach ($f in $files + $optional) {
             $path = Join-Path $out $f
 
             if (-not (Test-Path $path)) {
@@ -53,6 +55,10 @@ jobs:
               $found = Get-ChildItem -Path $PWD -Recurse -File -Filter $f -ErrorAction SilentlyContinue |
                        Where-Object { $_.FullName -notmatch '\\(bin|obj|stage|\.git)\\' } |
                        Select-Object -First 1
+              if (-not $found -and $optional -contains $f) {
+                Write-Host "Skipping optional $f"
+                continue
+              }
               if (-not $found) {
                 Get-ChildItem $out -File | ForEach-Object { $_.Name }
                 throw "$f is missing from the build output ($out) and the source tree"
