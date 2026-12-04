@@ -1,0 +1,109 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+using Dalamud.Configuration;
+
+using Newtonsoft.Json;
+
+using CatTweaks.Helpers;
+using CatTweaks.Tweaks.Login;
+
+namespace CatTweaks;
+
+public class AccountData {
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public List<CharRef> Known { get; set; } = new();
+    public Dictionary<LoginRegion, List<CharRef>> PinnedByRegion { get; set; } = new();
+    public List<CharRef> PinnedCustom { get; set; } = new();
+    public List<CharGroup> Groups { get; set; } = new();
+}
+
+public class QuickLoginSettings {
+    public bool Enabled { get; set; } = false;
+    public bool FirstTimeDone { get; set; } = false;
+    public bool GroupByDC { get; set; } = true;
+    public bool OrderByServer { get; set; } = true;
+    public bool SortByLogin { get; set; } = false;
+    public bool OverlayMovable { get; set; } = true;
+    public bool OverlayHasPos { get; set; } = false;
+    public float OverlayX { get; set; } = 0f;
+    public float OverlayY { get; set; } = 0f;
+    public bool UseDropdown { get; set; } = false;
+    public LoginLayout Layout { get; set; } = LoginLayout.ByRegion;
+    public List<AccountData> Accounts { get; set; } = new();
+    public string idActiveAccount { get; set; } = string.Empty;
+
+    [JsonIgnore] public List<CharRef> Known => Active.Known;
+    [JsonIgnore] public Dictionary<LoginRegion, List<CharRef>> PinnedByRegion => Active.PinnedByRegion;
+    [JsonIgnore] public List<CharRef> PinnedCustom => Active.PinnedCustom;
+    [JsonIgnore] public List<CharGroup> Groups => Active.Groups;
+
+    [JsonIgnore]
+    public AccountData Active {
+        get {
+            var account = Accounts.FirstOrDefault(candidate => candidate.Id == idActiveAccount);
+
+            if (account != null) {
+                return account;
+            }
+
+            account = Accounts.FirstOrDefault() ?? CreateAccount();
+            idActiveAccount = account.Id;
+            return account;
+        }
+    }
+
+    public AccountData CreateAccount() {
+        var account = new AccountData();
+        Accounts.Add(account);
+        idActiveAccount = account.Id;
+        return account;
+    }
+
+    public int ServiceAccountIndex { get; set; } = -1;
+    public bool DisconnectRecovery { get; set; } = true;
+    public int MaxRecoveryAttempts { get; set; } = 5;
+    public int RecoveryDelaySeconds { get; set; } = 5;
+    public int RecoveredCount { get; set; } = 0;
+    public int AuthErrorCount { get; set; } = 0;
+    public CharRef? LastCharacter { get; set; }
+    public bool RestartOnAuthError { get; set; } = false;
+    public string LaunchPath { get; set; } = string.Empty;
+    public string LaunchArgs { get; set; } = string.Empty;
+    public bool LaunchDetected { get; set; } = false;
+}
+
+public class AutoLoginSettings {
+    public bool Enabled { get; set; } = false;
+    public CharRef? Character { get; set; }
+    public bool LoginAfterRelaunch { get; set; } = true;
+    public DateTime? RelaunchAt { get; set; }
+    public CharRef? RelaunchChar { get; set; }
+}
+
+[Serializable]
+public class HotbarSwapRecord {
+    public uint IdClassJob { get; set; }
+    public uint IdHotbar { get; set; }
+    public uint IdSlot { get; set; }
+    public uint IdOriginal { get; set; }
+    public uint IdReplacement { get; set; }
+}
+
+public class HotbarSwapSettings {
+    public bool Enabled { get; set; } = false;
+    public bool IncludeCrossHotbars { get; set; } = true;
+    public List<HotbarSwapRecord> Swaps { get; set; } = new();
+    public bool SwapAll { get; set; } = false;
+    public List<string> SimpleOff { get; set; } = new();
+}
+
+public class Config : IPluginConfiguration {
+    public int Version { get; set; } = 1;
+    public bool IsEnabled { get; set; } = true;
+    public bool HideBadge { get; set; } = false;
+    public QuickLoginSettings QuickLogin { get; set; } = new();
+    public AutoLoginSettings AutoLogin { get; set; } = new();
+    public HotbarSwapSettings HotbarSwap { get; set; } = new();
+}

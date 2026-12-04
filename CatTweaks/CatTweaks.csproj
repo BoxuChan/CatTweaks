@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+	<PropertyGroup>
+		<Description>A bundle of small quality-of-life tweaks, each with its own settings.</Description>
+		<PackageProjectUrl>https://github.com/BoxuChan/CatTweaks</PackageProjectUrl>
+		<PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
+		<IsPackable>false</IsPackable>
+		<AssemblyVersion>1.4.2.0</AssemblyVersion>
+	</PropertyGroup>
+	<PropertyGroup>
+		<AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+	</PropertyGroup>
+	<ItemGroup>
+		<ProjectReference Include="..\ECommons\ECommons\ECommons.csproj" />
+	</ItemGroup>
+    <ItemGroup>
+        <EmbeddedResource Include="assets\LightManager1.png" LogicalName="LightManager1.png" />
+        <EmbeddedResource Include="assets\LightManager2.png" LogicalName="LightManager2.png" />
+        <EmbeddedResource Include="assets\LightManager3.png" LogicalName="LightManager3.png" />
+    </ItemGroup>
+	<ItemGroup>
+		<Content Include="assets\icon.png">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<TargetPath>icon.png</TargetPath>
+		</Content>
+		<Content Include="assets\badge.png">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<TargetPath>badge.png</TargetPath>
+		</Content>
+		<Content Include="assets\badge_grey.png">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<TargetPath>badge_grey.png</TargetPath>
+		</Content>
+		<Content Include="..\README.md">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<TargetPath>README.md</TargetPath>
+		</Content>
+		<Content Include="..\changelog.json">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+			<TargetPath>changelog.json</TargetPath>
+		</Content>
+	</ItemGroup>
+</Project>

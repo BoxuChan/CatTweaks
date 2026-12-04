@@ -1,0 +1,13 @@
+[
+    {
+        "version": "1.3.3.0",
+        "date": "2026-12-02",
+        "changes": [
+            "Global: Initial release as Cat Tweaks.",
+            "QuickLogin: One-click character buttons on the title screen, with a character picker that scans every data center.",
+            "QuickLogin: Choose how your characters are laid out: by region, one list, or your own custom groups.",
+            "AutoLogin: Logs a character in by itself when the game starts, and again after a restart.",
+            "AuthErrorRestart: Restarts the game after an authentication error, using your launcher or Dalamud's /xlrestart."
+        ]
+    }
+]

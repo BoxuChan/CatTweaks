@@ -1,0 +1,39 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 16
+VisualStudioVersion = 16.0.31129.286
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Solution Items", "Solution Items", "{0116F546-85BE-4B8B-9A6A-282D9B097AAB}"
+	ProjectSection(SolutionItems) = preProject
+		.github\workflows\main.yml = .github\workflows\main.yml
+	EndProjectSection
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CatTweaks", "CatTweaks\CatTweaks.csproj", "{6B1F0C52-3A7E-4D1B-9C47-2E5D8A1F7B90}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ECommons", "ECommons\ECommons\ECommons.csproj", "{DBD8A804-7F68-4715-9046-569CDC5D6EB2}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{6B1F0C52-3A7E-4D1B-9C47-2E5D8A1F7B90}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{6B1F0C52-3A7E-4D1B-9C47-2E5D8A1F7B90}.Debug|Any CPU.Build.0 = Debug|x64
+		{6B1F0C52-3A7E-4D1B-9C47-2E5D8A1F7B90}.Release|Any CPU.ActiveCfg = Release|x64
+		{6B1F0C52-3A7E-4D1B-9C47-2E5D8A1F7B90}.Release|Any CPU.Build.0 = Release|x64
+		{DBD8A804-7F68-4715-9046-569CDC5D6EB2}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{DBD8A804-7F68-4715-9046-569CDC5D6EB2}.Debug|Any CPU.Build.0 = Debug|x64
+		{DBD8A804-7F68-4715-9046-569CDC5D6EB2}.Release|Any CPU.ActiveCfg = Release|x64
+		{DBD8A804-7F68-4715-9046-569CDC5D6EB2}.Release|Any CPU.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {8ACBD50E-0330-473C-AFDF-21442A1D9979}
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{6B1F0C52-3A7E-4D1B-9C47-2E5D8A1F7B90} = {0116F546-85BE-4B8B-9A6A-282D9B097AAB}
+	EndGlobalSection
+EndGlobal
