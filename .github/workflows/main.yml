@@ -8,6 +8,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -33,14 +36,39 @@ jobs:
       - name: Build
         run: dotnet build $Env:GITHUB_WORKSPACE\CatTweaks.sln /p:Configuration=Release /p:DefineConstants=XL_NOAUTOUPDATE
 
-      - name: Create Package Directory
-        run: mkdir -Path .\CatTweaks\bin\Package\ -ErrorAction:Continue
-
       - name: Package
-        uses: vimtor/action-zip@v1
-        with:
-          files: CatTweaks\bin\x64\Release\CatTweaks.dll CatTweaks\bin\x64\Release\CatTweaks.json CatTweaks\bin\x64\Release\CatTweaks.pdb CatTweaks\bin\x64\Release\icon.png CatTweaks\bin\x64\Release\badge.png CatTweaks\bin\x64\Release\README.md CatTweaks\bin\x64\Release\changelog.json
-          dest: CatTweaks\bin\Package\CatTweaks.zip
+        shell: pwsh
+        run: |
+          $out = "CatTweaks\bin\x64\Release"
+          $stage = Join-Path $PWD "stage"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+
+          $files = "CatTweaks.dll", "CatTweaks.json", "CatTweaks.pdb", "ECommons.dll", "icon.png", "badge.png", "badge_grey.png", "README.md", "changelog.json"
+
+          foreach ($f in $files) {
+            $path = Join-Path $out $f
+
+            if (-not (Test-Path $path)) {
+              # not copied to the build output, look for it in the source tree instead
+              $found = Get-ChildItem -Path $PWD -Recurse -File -Filter $f -ErrorAction SilentlyContinue |
+                       Where-Object { $_.FullName -notmatch '\\(bin|obj|stage|\.git)\\' } |
+                       Select-Object -First 1
+              if (-not $found) {
+                Get-ChildItem $out -File | ForEach-Object { $_.Name }
+                throw "$f is missing from the build output ($out) and the source tree"
+              }
+              Write-Host "::warning::$f not in build output, using $($found.FullName)"
+              $path = $found.FullName
+            }
+
+            Copy-Item $path $stage -Force
+          }
+
+          # print the contents so you can verify them in the Actions log
+          Get-ChildItem $stage -File | ForEach-Object { $_.Name }
+
+          New-Item -ItemType Directory -Force -Path CatTweaks\bin\Package | Out-Null
+          Compress-Archive -Path "$stage\*" -DestinationPath CatTweaks\bin\Package\CatTweaks.zip -Force
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
