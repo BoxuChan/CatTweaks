@@ -31,9 +31,11 @@ internal sealed partial class Menu : Window, IDisposable {
     private readonly Func<SupporterInfo?> _supporter;
 
     private string _selected;
+    private float _contentBottom;
+    private string? _viewedNewKey;
     private ISharedImmediateTexture? _icon;
 
-    internal Menu(Config config, IReadOnlyList<Tweak> tweaks, Action saveConfig, IDalamudPluginInterface pluginInterface, ITextureProvider texture, Func<SupporterInfo?> supporter) : base("Cat Tweaks  |  v1.4.2.0###CatTweaksMain", ImGuiWindowFlags.NoScrollbar, forceMainWindow: false) {
+    internal Menu(Config config, IReadOnlyList<Tweak> tweaks, Action saveConfig, IDalamudPluginInterface pluginInterface, ITextureProvider texture, Func<SupporterInfo?> supporter) : base("Cat Tweaks  |  v1.5.0.0###CatTweaksMain", ImGuiWindowFlags.NoScrollbar, forceMainWindow: false) {
         _config = config;
         _tweaks = tweaks;
         _saveConfig = saveConfig;
@@ -77,6 +79,13 @@ internal sealed partial class Menu : Window, IDisposable {
                 _saveConfig();
             }
         });
+    }
+
+    public override void OnClose() {
+        if (_viewedNewKey != null) {
+            MarkNewSeen(_viewedNewKey);
+            _viewedNewKey = null;
+        }
     }
 
     public void Dispose() {
@@ -125,6 +134,15 @@ internal sealed partial class Menu : Window, IDisposable {
         if (Guide.PageToSelect != null) {
             _selected = Guide.PageToSelect;
             Guide.PageToSelect = null;
+        }
+
+        if (_viewedNewKey != null && _viewedNewKey != _selected) {
+            MarkNewSeen(_viewedNewKey);
+            _viewedNewKey = null;
+        }
+
+        if (IsNewUnseen(_selected)) {
+            _viewedNewKey = _selected;
         }
 
         var style = ImGui.GetStyle();
@@ -186,7 +204,8 @@ internal sealed partial class Menu : Window, IDisposable {
             if (ImGui.BeginChild("##Content", new Vector2(0, topHeight), false, flags)) {
                 childPos = ImGui.GetWindowPos();
                 childSize = ImGui.GetWindowSize();
-                BlockMove("##NoMoveContent", childPos, childPos + new Vector2(Math.Max(1f, childSize.X - 14f), childSize.Y));
+                var blockHeight = Math.Min(childSize.Y, Math.Max(1f, Math.Max(_contentBottom, childSize.Y) - ImGui.GetScrollY()));
+                BlockMove("##NoMoveContent", childPos, childPos + new Vector2(Math.Max(1f, childSize.X - 14f), blockHeight));
 
                 ImGui.SetCursorPos(ImGui.GetCursorPos() + new Vector2(10f, 8f));
                 ImGui.PushItemWidth(ImGui.GetContentRegionAvail().X - 20f);
@@ -231,12 +250,15 @@ internal sealed partial class Menu : Window, IDisposable {
                     ImGui.EndDisabled();
                 }
 
+                var contentEnd = ImGui.GetCursorScreenPos();
                 if (childSize != default && !_config.HideBadge) {
                     DrawBadgeButton(childPos, childSize, _supporter());
+                    ImGui.SetCursorScreenPos(contentEnd);
                 }
 
                 Gap();
                 Gap();
+                _contentBottom = ImGui.GetCursorPosY();
                 ImGui.EndGroup();
                 ImGui.PopTextWrapPos();
                 ImGui.PopItemWidth();
@@ -316,6 +338,22 @@ internal sealed partial class Menu : Window, IDisposable {
         DrawNav(label, key, icon, new Vector4(0.70f, 0.70f, 0.70f, 1.0f), false);
     }
 
+    private bool IsNewUnseen(string key) => key switch {
+        "QuickLogin" => !_config.QuickLogin.SeenNew,
+        "AutoLogin" => !_config.AutoLogin.SeenNew,
+        _ => false
+    };
+
+    private void MarkNewSeen(string key) {
+        if (key == "QuickLogin" && !_config.QuickLogin.SeenNew) {
+            _config.QuickLogin.SeenNew = true;
+            _saveConfig();
+        } else if (key == "AutoLogin" && !_config.AutoLogin.SeenNew) {
+            _config.AutoLogin.SeenNew = true;
+            _saveConfig();
+        }
+    }
+
     private void DrawNav(string label, string key, FontAwesomeIcon fontAwesomeIcon, Vector4 iconColor, bool greyOut) {
         var height = ImGui.GetTextLineHeight() + ImGui.GetStyle().ItemSpacing.Y * 3f;
         var cursor = ImGui.GetCursorScreenPos();
@@ -341,5 +379,12 @@ internal sealed partial class Menu : Window, IDisposable {
         }
 
         drawList.AddText(ImGui.GetFont(), ImGui.GetFontSize(), new Vector2(iconX + width + 8f, y), textColor, label);
+
+        if (IsNewUnseen(key)) {
+            const string newTag = "NEW!";
+
+            var tagX = cursor.X + ImGui.GetContentRegionAvail().X - ImGui.CalcTextSize(newTag).X - 8f;
+            drawList.AddText(ImGui.GetFont(), ImGui.GetFontSize(), new Vector2(tagX, y), ImGui.ColorConvertFloat4ToU32(greyOut ? Theme.NewTag with { W = 0.55f } : Theme.NewTag), newTag);
+        }
     }
 }

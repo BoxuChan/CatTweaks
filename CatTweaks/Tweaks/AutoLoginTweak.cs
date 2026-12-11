@@ -31,6 +31,7 @@ internal sealed class AutoLoginTweak : Tweak {
     internal AutoLoginTweak(Config config, Action save, QuickLoginTweak quick) : base(config, save) {
         _settings = config.AutoLogin;
         _quickLogin = quick;
+        _quickLogin.Engine.AutoServiceAccountCheck = () => Active;
 
         if (_settings.RelaunchAt.HasValue) {
             _wasRelaunched = (DateTime.UtcNow - _settings.RelaunchAt.Value).TotalMinutes < RelaunchWindowMinutes;
@@ -62,6 +63,7 @@ internal sealed class AutoLoginTweak : Tweak {
 
     public override void Dispose() {
         Svc.Framework.Update -= OnUpdate;
+        _quickLogin.Engine.AutoServiceAccountCheck = null;
     }
 
     private CharRef? ResolveTarget() {
@@ -123,7 +125,7 @@ internal sealed class AutoLoginTweak : Tweak {
             return;
         }
 
-        _quickLogin.Engine.LoginCharacter(target);
+        _quickLogin.Engine.StartLogin(target, _settings.VisitBehaviour);
     }
 
     internal override void DrawSettings() {
@@ -154,6 +156,27 @@ internal sealed class AutoLoginTweak : Tweak {
         DrawPicker(settings);
 
         Guide.MarkSince("autologin.character", charStart, charWidth);
+
+        Menu.Heading("Service Account", !settings.SeenNew);
+
+        var serviceStart = ImGui.GetCursorScreenPos();
+        var serviceWidth = ImGui.GetContentRegionAvail().X;
+
+        _quickLogin.DrawServiceAccountPicker("Auto");
+
+        Guide.MarkSince("autologin.service", serviceStart, serviceWidth);
+
+        Menu.Heading("Visiting Another World", !settings.SeenNew);
+
+        var visitStart = ImGui.GetCursorScreenPos();
+        var visitWidth = ImGui.GetContentRegionAvail().X;
+        var visitPick = QuickLoginTweak.DrawVisitBehaviour("Auto", settings.VisitBehaviour);
+        if (visitPick >= 0) {
+            settings.VisitBehaviour = visitPick;
+            Save();
+        }
+
+        Guide.MarkSince("autologin.visit", visitStart, visitWidth);
 
         Menu.Heading("After an Automatic Restart (Whether you chose to or the game did)");
 

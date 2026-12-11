@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.IO;
 using System.Threading.Tasks;
 
 using Dalamud.Game.Command;
@@ -47,6 +48,24 @@ public class CatTweaks : IDalamudPlugin {
         _playerState = playerState;
 
         _config = _pluginInterface.GetPluginConfig() as Config ?? new Config();
+
+        try {
+            var configFile = _pluginInterface.ConfigFile;
+
+            if (_config.Version < 2 && configFile.Exists) {
+                var backup = configFile.FullName + ".pre-1.5.0.0.bak";
+                if (!File.Exists(backup)) {
+                    configFile.CopyTo(backup);
+                }
+            }
+
+            _config.Sanitize();
+
+            if (_config.Version < 2) {
+                _config.Version = 2;
+                _pluginInterface.SavePluginConfig(_config);
+            }
+        } catch { }
 
         _quickLogin = new QuickLoginTweak(_config, SaveConfig, _windowSystem, GetCurrentCharacter);
         _tweaks.Add(_quickLogin);

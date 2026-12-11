@@ -1,15 +1,13 @@
 [
     {
-        "version": "1.4.2.0",
-        "date": "2026-12-04",
+        "version": "1.5.0.0",
+        "date": "2026-12-11",
         "changes": [
-            "Global: Built-in step by step Guide that walks you through each module.",
-            "QuickLogin: One-click character buttons on the title screen, with a character picker that scans every data center.",
-            "QuickLogin: Pin your favourite characters and lay them out by region, in one list, or in your own custom groups.",
-            "AutoLogin: Logs a character in by itself when the game starts, and again after an automatic restart. Hold Shift to skip it.",
-            "AutoRelaunch: Restarts the game after a login error, using your launcher or Dalamud's /xlrestart, with configurable retries.",
-            "AbilityFix: Fixes your hotbar and abilities during level synced content.",
-            "LightManager (WIP): Change the lights of the world, player housing and various environment settings, and save your favourite looks as presets."
+            "QuickLogin: Characters visiting another world or datacenter are now detected. Choose to be asked, log in where they are visiting, or return them home first.",
+            "QuickLogin: New Service Account picker, so the game's service account question answers itself.",
+            "QuickLogin: New option to close the game instead of retrying when All Worlds are undergoing maintenance.",
+            "AutoLogin: Same visiting options and Service Account picker as Quick Login.",
+            "UI: Fixed pages scrolling endlessly past their content."
         ]
     }
 ]

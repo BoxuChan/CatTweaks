@@ -13,6 +13,7 @@ internal static class Theme {
     internal static readonly Vector4 Warn = new(0.95f, 0.80f, 0.40f, 1f);
     internal static readonly Vector4 Dark = new(0.16f, 0.11f, 0.24f, 0.90f);
     internal static readonly Vector4 Danger = new(0.62f, 0.20f, 0.26f, 0.90f);
+    internal static readonly Vector4 NewTag = new(1f, 0.55f, 0.30f, 1f);
 
     private static readonly (ImGuiCol Col, Vector4 Color)[] Colours = {
         (ImGuiCol.Text, new Vector4(0.94f, 0.92f, 0.98f, 1f)),

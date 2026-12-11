@@ -72,6 +72,31 @@ internal sealed partial class Menu {
         ImGui.Spacing();
     }
 
+    internal static void Heading(string text, bool isNew) {
+        ImGui.Spacing();
+        ImGui.Spacing();
+
+        var position = ImGui.GetCursorScreenPos();
+        ImGui.TextColored(Theme.Accent, text);
+
+        if (isNew) {
+            ImGui.GetWindowDrawList().AddText(position with { X = position.X + ImGui.CalcTextSize(text).X + 8f }, ImGui.ColorConvertFloat4ToU32(Theme.NewTag), "NEW!");
+        }
+
+        ImGui.Separator();
+        ImGui.Spacing();
+    }
+
+    internal static void AccentLabel(string text, bool isNew) {
+        var position = ImGui.GetCursorScreenPos();
+
+        ImGui.TextColored(Theme.Accent, text);
+
+        if (isNew) {
+            ImGui.GetWindowDrawList().AddText(position with { X = position.X + ImGui.CalcTextSize(text).X + 8f }, ImGui.ColorConvertFloat4ToU32(Theme.NewTag), "NEW!");
+        }
+    }
+
     internal static void Text(string text) => ImGui.TextWrapped(text);
 
     private static IEnumerable<string> WrapText(string text, float maxWidth) {

@@ -62,6 +62,10 @@ public class QuickLoginSettings {
     }
 
     public int ServiceAccountIndex { get; set; } = -1;
+    public List<string> ServiceAccountNames { get; set; } = new();
+    public bool KillOnMaintenance { get; set; } = false;
+    public int VisitBehaviour { get; set; } = 0;
+    public Dictionary<ulong, ushort> CurrentWorlds { get; set; } = new();
     public bool DisconnectRecovery { get; set; } = true;
     public int MaxRecoveryAttempts { get; set; } = 5;
     public int RecoveryDelaySeconds { get; set; } = 5;
@@ -72,6 +76,7 @@ public class QuickLoginSettings {
     public string LaunchPath { get; set; } = string.Empty;
     public string LaunchArgs { get; set; } = string.Empty;
     public bool LaunchDetected { get; set; } = false;
+    public bool SeenNew { get; set; } = false;
 }
 
 public class AutoLoginSettings {
@@ -80,6 +85,8 @@ public class AutoLoginSettings {
     public bool LoginAfterRelaunch { get; set; } = true;
     public DateTime? RelaunchAt { get; set; }
     public CharRef? RelaunchChar { get; set; }
+    public int VisitBehaviour { get; set; } = 1;
+    public bool SeenNew { get; set; } = false;
 }
 
 [Serializable]
@@ -106,4 +113,22 @@ public class Config : IPluginConfiguration {
     public QuickLoginSettings QuickLogin { get; set; } = new();
     public AutoLoginSettings AutoLogin { get; set; } = new();
     public HotbarSwapSettings HotbarSwap { get; set; } = new();
+
+    internal void Sanitize() {
+        QuickLogin ??= new QuickLoginSettings();
+        AutoLogin ??= new AutoLoginSettings();
+        HotbarSwap ??= new HotbarSwapSettings();
+
+        QuickLogin.Accounts ??= new List<AccountData>();
+        QuickLogin.Accounts.RemoveAll(account => account == null);
+        QuickLogin.ServiceAccountNames ??= new List<string>();
+        QuickLogin.CurrentWorlds ??= new Dictionary<ulong, ushort>();
+
+        foreach (var key in QuickLogin.CurrentWorlds.Where(entry => entry.Key == 0 || entry.Value == 0).Select(entry => entry.Key).ToList()) {
+            QuickLogin.CurrentWorlds.Remove(key);
+        }
+
+        QuickLogin.VisitBehaviour = Math.Clamp(QuickLogin.VisitBehaviour, 0, 2);
+        AutoLogin.VisitBehaviour = Math.Clamp(AutoLogin.VisitBehaviour, 0, 2);
+    }
 }

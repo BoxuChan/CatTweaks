@@ -91,6 +91,29 @@ internal sealed unsafe class LoginEngine : IDisposable {
     private readonly Stopwatch _signatureTimer = new();
     private bool _hasRecorded;
 
+    private const int MaxStillLoggedInRetries = 20;
+    private int _stillLoggedInCount;
+    private bool _waitingStillLoggedIn;
+    private long _stillLoggedInUntil;
+    private bool _maintenanceHandled;
+
+    internal Func<bool>? AutoServiceAccountCheck { get; set; }
+    internal CharRef? PendingVisit { get; private set; }
+
+    private int _visitBehaviour = -1;
+    private bool _loginWhereVisiting;
+    private CharRef? _returnHomeTarget;
+    private bool _visitHandled;
+    private bool _startReturnHome;
+    private int _returnStage;
+    private long _returnConfirmedAt;
+    private long _returnStartedAt;
+    private long _returnQuietSince;
+    private long _returnMenuOpenedAt;
+    private long _returnListSeenAt;
+    private long _returnProceedSeenAt;
+    private long _returnProceedAt;
+
     internal LoginEngine(CharacterRegistry reg, QuickLoginSettings settings, Action save, Func<CharRef?> currentChar, Func<bool> isActive) {
         _registry = reg;
         _settings = settings;
@@ -135,7 +158,11 @@ internal sealed unsafe class LoginEngine : IDisposable {
         _recoveryCount = 0;
         _running = false;
         _shouldCaptureLast = true;
+        _stillLoggedInCount = 0;
+        _waitingStillLoggedIn = false;
+        _maintenanceHandled = false;
 
+        PendingVisit = null;
         StatusText = string.Empty;
     }
 
@@ -156,6 +183,8 @@ internal sealed unsafe class LoginEngine : IDisposable {
         _recoveryCount = 0;
         _scanning = false;
         _scanQueue.Clear();
+        _stillLoggedInCount = 0;
+        _waitingStillLoggedIn = false;
 
         StatusText = string.Empty;
     }
@@ -225,6 +254,15 @@ internal sealed unsafe class LoginEngine : IDisposable {
                 FinishScan("Scan cancelled.");
             }
 
+            if (EzThrottler.Throttle("CatTweaks.Login.CurrentWorld", 3000)) {
+                var player = Svc.Objects.LocalPlayer;
+                var me = _getCurrentCharacter();
+
+                if (player != null && me != null && me.ContentId != 0 && player.CurrentWorld.RowId != 0) {
+                    UpdateCurrentWorlds(new Dictionary<ulong, ushort> { [me.ContentId] = (ushort) player.CurrentWorld.RowId });
+                }
+            }
+
             if (_shouldCaptureLast && EzThrottler.Throttle("CatTweaks.Login.Capture", 1000)) {
                 var current = _getCurrentCharacter();
 
@@ -279,8 +317,25 @@ internal sealed unsafe class LoginEngine : IDisposable {
             StatusText = string.Empty;
         }
 
-        if (_isTweakActive() && !_running && !_scanning && !_taskManager.IsBusy) {
-            ServiceAccountPrompt(false);
+        if (LobbyScreens.IsMaintenanceVisible()) {
+            HandleMaintenance();
+            return;
+        }
+
+        _maintenanceHandled = false;
+
+        if (_running) {
+            PendingVisit = null;
+        }
+
+        if (!_running && !_taskManager.IsBusy) {
+            _returnHomeTarget = null;
+        }
+
+        var autoServiceAccount = AutoServiceAccountCheck?.Invoke() == true;
+
+        if ((_isTweakActive() || autoServiceAccount) && !_running && !_scanning && !_taskManager.IsBusy) {
+            ServiceAccountPrompt(autoServiceAccount);
         }
 
         if (_scanning) {
@@ -290,6 +345,11 @@ internal sealed unsafe class LoginEngine : IDisposable {
 
         if (_running && ImGui.GetIO().KeyShift && EzThrottler.Throttle("CatTweaks.Login.Shift", 500)) {
             Stop();
+            return;
+        }
+
+        if (_running && _targetCharacter != null && !_waitingStillLoggedIn && LobbyScreens.IsStillLoggedInVisible()) {
+            BeginStillLoggedInWait();
             return;
         }
 
@@ -316,6 +376,28 @@ internal sealed unsafe class LoginEngine : IDisposable {
             return;
         }
 
+        if (_startReturnHome) {
+            _startReturnHome = false;
+            _taskManager.Abort();
+
+            _returnStage = 0;
+            _returnConfirmedAt = 0;
+            _returnListSeenAt = 0;
+            _returnProceedSeenAt = 0;
+            _returnProceedAt = 0;
+            _returnStartedAt = Environment.TickCount64;
+            _returnQuietSince = _returnStartedAt;
+            _returnMenuOpenedAt = _returnStartedAt;
+            _isClearingErrors = true;
+
+            if (_targetCharacter != null) {
+                StatusText = $"Returning {_targetCharacter.Name} home from {VisitWorldName(_targetCharacter)}...";
+            }
+
+            _taskManager.Enqueue(ReturnHomeTask, "ReturnHome", new TaskManagerConfiguration(timeLimitMS: 1800000, abortOnTimeout: true));
+            return;
+        }
+
         if (_retryRequested) {
             _retryRequested = false;
             _taskManager.Abort();
@@ -330,6 +412,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
 
                 if (IsListStable(chars, 1500) && !_hasRecorded) {
                     _hasRecorded = true;
+                    UpdateCurrentWorlds(LobbyScreens.ReadCurrentWorldsOnDC());
                     var account = _registry.MergeLobbyList(chars, ResolveCurrentAccount(chars));
 
                     if (account != null) {
@@ -462,10 +545,14 @@ internal sealed unsafe class LoginEngine : IDisposable {
         }
 
         if (LobbyScreens.IsInQueue()) {
-            if (AddonHelpers.Ready("SelectYesno", out var leavePrompt) && LobbyScreens.AddonContainsText(leavePrompt, "leave the queue") && EzThrottler.Throttle("CatTweaks.Login.StayInQueue", 500)) {
+            if (AddonHelpers.Ready("SelectYesno", out var leavePrompt) && LobbyScreens.AddonContainsText(leavePrompt, LobbyScreens.LeaveQueueNeedles) && EzThrottler.Throttle("CatTweaks.Login.StayInQueue", 500)) {
                 new AddonMaster.SelectYesno(leavePrompt).No();
             }
 
+            return false;
+        }
+
+        if (LobbyScreens.IsStillLoggedInVisible() || LobbyScreens.IsMaintenanceVisible()) {
             return false;
         }
 
@@ -483,6 +570,10 @@ internal sealed unsafe class LoginEngine : IDisposable {
     private static bool ClearErrorDialogs() {
         if (!LobbyScreens.IsErrorVisible()) {
             return true;
+        }
+
+        if (LobbyScreens.IsMaintenanceVisible()) {
+            return false;
         }
 
         if (!EzThrottler.Throttle("CatTweaks.Login.ClearErr", 500)) {
@@ -563,9 +654,10 @@ internal sealed unsafe class LoginEngine : IDisposable {
         }
 
         EnsureServiceAccountHook();
+        RecordServiceAccounts(selectString, count);
 
         if (pick) {
-            var accountIndex = _settings.ServiceAccountIndex;
+            var accountIndex = _settings.ServiceAccountIndex < 0 ? 0 : _settings.ServiceAccountIndex;
 
             if (accountIndex >= 0 && accountIndex < count) {
                 StatusText = "Selecting service account...";
@@ -578,6 +670,113 @@ internal sealed unsafe class LoginEngine : IDisposable {
                 StatusText = "Pick your service account once; it will be remembered.";
             }
         }
+    }
+
+        private void RecordServiceAccounts(AddonMaster.SelectString selectString, int count) {
+        if (!EzThrottler.Throttle("CatTweaks.Login.SANames", 1000)) {
+            return;
+        }
+
+        var entries = selectString.Entries;
+        var names = new List<string>(count);
+
+        for (var i = 0; i < count && i < entries.Length; i++) {
+            var text = entries[i].Text;
+            names.Add(string.IsNullOrWhiteSpace(text) ? $"Service Account {i + 1}" : text.Trim());
+        }
+
+        if (!names.SequenceEqual(_settings.ServiceAccountNames)) {
+            _settings.ServiceAccountNames = names;
+            _save();
+        }
+    }
+
+    private void HandleMaintenance() {
+        if (_maintenanceHandled) {
+            return;
+        }
+
+        _maintenanceHandled = true;
+        var wasBusy = IsBusy || _recovering;
+
+        Stop();
+        _leavingQueue = false;
+
+        Svc.Log.Warning("[Cat Tweaks] Quick Login: Error 1015, all worlds are under maintenance.");
+        StatusText = wasBusy ? "All worlds are under maintenance (1015). Login stopped." : "All worlds are under maintenance (1015).";
+
+        if (!_settings.KillOnMaintenance) {
+            return;
+        }
+
+        try {
+            if (!Svc.Commands.ProcessCommand("/xlkill")) {
+                using var self = Process.GetCurrentProcess();
+                self.Kill();
+            }
+        } catch (Exception e) {
+            Svc.Log.Error(e, "[Cat Tweaks] Quick Login: Couldn't close the game.");
+        }
+    }
+
+    private void BeginStillLoggedInWait() {
+        if (!EzThrottler.Throttle("CatTweaks.Login.StillLoggedIn", 2000)) {
+            return;
+        }
+
+        var target = _targetCharacter!;
+        _stillLoggedInCount++;
+
+        if (_stillLoggedInCount > MaxStillLoggedInRetries) {
+            Stop();
+            StatusText = $"{target.Label} stayed logged in after {MaxStillLoggedInRetries} tries. Gave up.";
+            return;
+        }
+
+        var waitSeconds = Math.Min(60, 15 + 5 * (_stillLoggedInCount - 1));
+        var attempt = _stillLoggedInCount;
+
+        _taskManager.Abort();
+        _retryRequested = false;
+        _running = true;
+        _waitingStillLoggedIn = true;
+        _isClearingErrors = true;
+
+        StatusText = $"{target.Label} is still logged in, waiting...";
+
+        _taskManager.Enqueue(() => {
+            if (AddonHelpers.Ready("SelectYesno", out var yesno) && LobbyScreens.IsStillLoggedInVisible()) {
+                if (EzThrottler.Throttle("CatTweaks.Login.StillLoggedInNo", 500)) {
+                    new AddonMaster.SelectYesno(yesno).No();
+                }
+
+                return false;
+            }
+
+            return ClearErrorDialogs();
+        }, "StillLoggedInClear");
+
+        _taskManager.Enqueue(() => {
+            _isClearingErrors = false;
+            _stillLoggedInUntil = Environment.TickCount64 + waitSeconds * 1000L;
+            return true;
+        }, "StillLoggedInClearEnd");
+
+        _taskManager.Enqueue(() => {
+            var left = _stillLoggedInUntil - Environment.TickCount64;
+            StatusText = $"{target.Label} is still logged in. Retrying in {Math.Max(0, left / 1000)}s ({attempt}/{MaxStillLoggedInRetries})";
+            return left <= 0;
+        }, "StillLoggedInWait", new TaskManagerConfiguration(timeLimitMS: 120000, abortOnTimeout: true));
+
+        _taskManager.Enqueue(() => {
+            _hasActed = false;
+            _stuckTimer.Restart();
+            _waitingStillLoggedIn = false;
+            StatusText = $"Logging in: {target.Label}";
+            return true;
+        }, "StillLoggedInRetry");
+
+        QueueLoginTasks(forceBack: false);
     }
 
     private void EnsureServiceAccountHook() {
@@ -616,6 +815,234 @@ internal sealed unsafe class LoginEngine : IDisposable {
         _serviceAccountHook = null;
     }
 
+    internal void StartLogin(CharRef target, int visitBehaviour) {
+        PendingVisit = null;
+        _visitBehaviour = visitBehaviour;
+        _visitHandled = false;
+        _loginWhereVisiting = false;
+        _returnHomeTarget = null;
+
+        var visiting = TryGetVisitWorld(target, out _);
+
+        if (visiting && !ApplyVisitBehaviour(target)) {
+            return;
+        }
+
+        var status = StatusText;
+        LoginCharacter(target);
+
+        if (visiting) {
+            StatusText = status;
+        }
+    }
+
+    internal void ResolveVisit(bool? goHome) {
+        var target = PendingVisit;
+
+        PendingVisit = null;
+        StatusText = string.Empty;
+
+        if (target != null && goHome.HasValue) {
+            StartLogin(target, goHome.Value ? 2 : 1);
+        }
+    }
+
+    internal string VisitWorldName(CharRef target) => TryGetVisitWorld(target, out var world) ? $"{WorldInfo.GetWorldName(world)} ({WorldInfo.GetDataCenter(world).nameDC})" : "another world";
+
+    private bool ApplyVisitBehaviour(CharRef target) {
+        _visitHandled = true;
+
+        if (_visitBehaviour is not (1 or 2)) {
+            Stop();
+            PendingVisit = target;
+            StatusText = $"{target.Name} is currently visiting {VisitWorldName(target)}.";
+            return false;
+        }
+
+        TryGetVisitWorld(target, out var world);
+
+        var goHome = _visitBehaviour == 2 && WorldInfo.GetDataCenter(world).idDC != WorldInfo.GetDataCenter(target.HomeWorld).idDC;
+
+        _loginWhereVisiting = _visitBehaviour == 1 || goHome;
+        _returnHomeTarget = goHome ? target : null;
+
+        StatusText = goHome ? $"Logging in: {target.Label}\nReturning home before logging in." : $"Logging in: {target.Label}\nVisiting {VisitWorldName(target)}.";
+        return true;
+    }
+
+    private bool TryGetVisitWorld(CharRef target, out ushort world) {
+        world = 0;
+
+        if (target.ContentId == 0 || !_settings.CurrentWorlds.TryGetValue(target.ContentId, out var current) || current == 0 || current == target.HomeWorld) {
+            return false;
+        }
+
+        world = current;
+        return true;
+    }
+
+    private ushort LoginWorldFor(CharRef target) => (_loginWhereVisiting || _recovering) && TryGetVisitWorld(target, out var world) ? world : target.HomeWorld;
+
+    private void UpdateCurrentWorlds(Dictionary<ulong, ushort> worlds) {
+        var changed = false;
+
+        foreach (var (id, world) in worlds) {
+            if (id == 0 || world == 0 || (_settings.CurrentWorlds.TryGetValue(id, out var old) && old == world)) {
+                continue;
+            }
+
+            _settings.CurrentWorlds[id] = world;
+            changed = true;
+        }
+
+        if (changed) {
+            _save();
+        }
+    }
+
+    private static bool ClickReturnConfirm(AtkUnitBase* addon) {
+        if (addon == null || addon->UldManager.NodeList == null) {
+            return false;
+        }
+
+        AtkComponentButton* confirm = null;
+        var bestY = float.MinValue;
+        var bestX = float.MaxValue;
+
+        for (var i = 0; i < addon->UldManager.NodeListCount; i++) {
+            var node = addon->UldManager.NodeList[i];
+            if (node == null || !node->IsVisible()) {
+                continue;
+            }
+
+            var componentNode = node->GetAsAtkComponentNode();
+            if (componentNode == null || componentNode->Component == null || componentNode->Component->GetComponentType() != ComponentType.Button) {
+                continue;
+            }
+
+            var y = node->ScreenY;
+            var x = node->ScreenX;
+
+            if (y > bestY + 4f || (Math.Abs(y - bestY) <= 4f && x < bestX)) {
+                bestY = Math.Max(bestY, y);
+                bestX = x;
+                confirm = (AtkComponentButton*) componentNode->Component;
+            }
+        }
+
+        if (confirm == null) {
+            return false;
+        }
+
+        confirm->ClickAddonButton(addon);
+        return true;
+    }
+
+    private bool? ReturnHomeTask() {
+        var target = _returnHomeTarget;
+
+        if (target == null) {
+            _isClearingErrors = false;
+            return true;
+        }
+
+        var now = Environment.TickCount64;
+        var failed = false;
+
+        _isClearingErrors = true;
+
+        if (_returnStage == 0 && now - _returnStartedAt > 20000) {
+            failed = true;
+        } else if (_returnStage == 0) {
+            if (AddonHelpers.Ready("ContextMenu", out var contextAddon)) {
+                var needles = LobbyScreens.ReturnHomeNeedles;
+
+                foreach (var entry in new AddonMaster.ContextMenu(contextAddon).Entries) {
+                    var text = entry.Text;
+
+                    if (string.IsNullOrEmpty(text) || !needles.Any(needle => text.Contains(needle, StringComparison.OrdinalIgnoreCase))) {
+                        continue;
+                    }
+
+                    if (EzThrottler.Throttle("CatTweaks.Login.ReturnPick", 1000) && entry.Select()) {
+                        _returnStage = 1;
+                        _returnQuietSince = now;
+                        StatusText = $"Returning {target.Name} Home to {WorldInfo.GetWorldName(target.HomeWorld)}...";
+                    }
+
+                    return false;
+                }
+
+                if (now - _returnMenuOpenedAt > 3000) {
+                    contextAddon->Close(true);
+                    failed = true;
+                }
+            } else if (LobbyScreens.IsCharListReady() && !LobbyScreens.IsLobbyLocked() && AddonHelpers.TryGet("_CharaSelectListMenu", out var list) && EzThrottler.Throttle("CatTweaks.Login.ReturnOpen", 2000)) {
+                var match = new AddonMaster._CharaSelectListMenu(list).Characters.FirstOrDefault(character => MatchesTarget(character, target));
+
+                if (match != null) {
+                    match.OpenContextMenu();
+                    _returnMenuOpenedAt = now;
+                }
+            }
+        } else if (_returnStage == 1 && AddonHelpers.Ready("LobbyDKTWorldList", out var travelList)) {
+            if (_returnListSeenAt == 0) {
+                _returnListSeenAt = now;
+            }
+
+            if (now - _returnListSeenAt > 5000 && now - _returnConfirmedAt > 10000 && ClickReturnConfirm(travelList)) {
+                _returnConfirmedAt = now;
+                StatusText = $"Returning {target.Name} Home to {WorldInfo.GetWorldName(target.HomeWorld)}...";
+            }
+
+            _returnQuietSince = now;
+        } else if (_returnStage == 1 && AddonHelpers.Ready("LobbyDKTCheckExec", out var travelCheck)) {
+            if (_returnProceedSeenAt == 0) {
+                _returnProceedSeenAt = now;
+            }
+
+            if (now - _returnProceedSeenAt > 1500 && now - _returnProceedAt > 10000 && ClickReturnConfirm(travelCheck)) {
+                _returnProceedAt = now;
+            }
+
+            _returnQuietSince = now;
+        } else if (AddonHelpers.Ready("SelectYesno", out var yesno)) {
+            if (EzThrottler.Throttle("CatTweaks.Login.ReturnYes", 500)) {
+                new AddonMaster.SelectYesno(yesno).Yes();
+            }
+
+            _returnQuietSince = now;
+        } else if (LobbyScreens.IsErrorVisible() || LobbyScreens.IsLobbyLocked() || !LobbyScreens.IsCharListReady()) {
+            ClearErrorDialogs();
+            _returnQuietSince = now;
+        } else if (now - _returnStartedAt > 3000 && (!LobbyScreens.ReadCurrentWorldsOnDC().TryGetValue(target.ContentId, out var current) || current == target.HomeWorld)) {
+            _settings.CurrentWorlds[target.ContentId] = target.HomeWorld;
+            _save();
+
+            _returnHomeTarget = null;
+            _loginWhereVisiting = false;
+            _isClearingErrors = false;
+            _retryRequested = true;
+
+            StatusText = $"Safely back Home! Logging in: {target.Label}";
+            return true;
+        } else {
+            failed = now - _returnQuietSince > 60000;
+        }
+
+        if (!failed) {
+            return false;
+        }
+
+        _returnHomeTarget = null;
+        _loginWhereVisiting = true;
+        _isClearingErrors = false;
+        _retryRequested = true;
+
+        StatusText = $"Couldn't bring {target.Name} home. Logging in on {VisitWorldName(target)}.";
+        return true;
+    }
+
     internal void LoginCharacter(CharRef target) {
         Stop();
 
@@ -629,7 +1056,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
 
     private void QueueLoginTasks(bool forceBack) {
         var target = _targetCharacter!;
-        var idDC = WorldInfo.GetDataCenter(target.HomeWorld).idDC;
+        var idDC = WorldInfo.GetDataCenter(LoginWorldFor(target)).idDC;
 
         _listSettleTimer.Reset();
         _idPickedDC = 0;
@@ -660,7 +1087,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
         _needsBackToTitle = false;
 
         if (LobbyScreens.IsCharListReady()) {
-            var targetDC = WorldInfo.GetDataCenter(target.HomeWorld).idDC;
+            var targetDC = WorldInfo.GetDataCenter(LoginWorldFor(target)).idDC;
             var currentDC = LobbyScreens.GetCurrentDC();
 
             if (targetDC != 0 && currentDC != 0 && targetDC == currentDC) {
@@ -907,11 +1334,42 @@ internal sealed unsafe class LoginEngine : IDisposable {
             }
         }
 
+        UpdateCurrentWorlds(LobbyScreens.ReadCurrentWorldsOnDC());
+
+        if (!_loginWhereVisiting && !_recovering && !_visitHandled && TryGetVisitWorld(target, out var visitWorld)) {
+            if (_visitBehaviour < 0) {
+                _visitBehaviour = _settings.VisitBehaviour;
+            }
+
+            if (!ApplyVisitBehaviour(target)) {
+                return true;
+            }
+
+            if (WorldInfo.GetDataCenter(visitWorld).idDC != LobbyScreens.GetCurrentDC()) {
+                _retryRequested = true;
+            }
+
+            return false;
+        }
+
         var menu = new AddonMaster._CharaSelectListMenu(list);
         var match = menu.Characters.FirstOrDefault(character => MatchesTarget(character, target));
 
         if (match != null) {
             _pickedWorld = null;
+
+            if (LobbyScreens.IsLobbyLocked() || LobbyScreens.IsInQueue() || LobbyScreens.IsErrorVisible()) {
+                return false;
+            }
+
+            if (_returnHomeTarget != null) {
+                _startReturnHome = true;
+                return false;
+            }
+
+            if (_hasActed && _stuckTimer.ElapsedMilliseconds > 3000) {
+                _hasActed = false;
+            }
 
             if (TryActOnce()) {
                 match.Login();
@@ -920,17 +1378,23 @@ internal sealed unsafe class LoginEngine : IDisposable {
             return false;
         }
 
-        var worldName = WorldInfo.GetWorldName(target.HomeWorld);
-        var targetDC = WorldInfo.GetDataCenter(target.HomeWorld).idDC;
+        var worldName = WorldInfo.GetWorldName(LoginWorldFor(target));
+        var targetDC = WorldInfo.GetDataCenter(LoginWorldFor(target)).idDC;
         var currentDC = LobbyScreens.GetCurrentDC();
+
+        if ((_loginWhereVisiting || _recovering) && TryGetVisitWorld(target, out _) && targetDC != 0 && currentDC != 0 && targetDC != currentDC) {
+            _needsBackToTitle = true;
+            return true;
+        }
+
         var onTargetDC = (targetDC != 0 && currentDC != 0 && targetDC == currentDC) || LobbyScreens.ReadCharactersOnDC().Any(character => IsSameCharacter(character, target) || string.Equals(character.Name, target.Name, StringComparison.Ordinal));
 
         if (onTargetDC && !string.IsNullOrWhiteSpace(worldName)) {
-            if (_pickedWorld == worldName && (DateTime.UtcNow - _pickedWorldTime).TotalSeconds < 6) {
+            if (_pickedWorld == worldName && (DateTime.UtcNow - _pickedWorldTime).TotalSeconds < 2.5) {
                 return false;
             }
 
-            if (_pickedWorld == worldName && (DateTime.UtcNow - _pickedWorldTime).TotalSeconds >= 6) {
+            if (_pickedWorld == worldName && (DateTime.UtcNow - _pickedWorldTime).TotalSeconds >= 2.5) {
                 _pickedWorld = null;
             }
 
@@ -1173,6 +1637,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
             _scanCoveredWorlds.Add(world);
         }
 
+        UpdateCurrentWorlds(LobbyScreens.ReadCurrentWorldsOnDC());
         return true;
     }
 

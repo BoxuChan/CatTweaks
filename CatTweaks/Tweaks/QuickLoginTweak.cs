@@ -183,6 +183,8 @@ internal sealed class QuickLoginTweak : Tweak {
 
         Menu.Heading("Overlay Position");
 
+        var positionStart = ImGui.GetCursorScreenPos();
+        var positionWidth = ImGui.GetContentRegionAvail().X;
         var movable = settings.OverlayMovable;
 
         void ResetButton() {
@@ -208,11 +210,31 @@ internal sealed class QuickLoginTweak : Tweak {
             Save();
         }
 
+        Guide.MarkSince("quicklogin.position", positionStart, positionWidth);
+
         ImGui.Spacing();
         ImGui.Spacing();
 
-        if (ImGui.CollapsingHeader("Advanced (optional)")) {
+        if (Guide.Active && Guide.Current.Key is "quicklogin.reconnect" or "quicklogin.service" or "quicklogin.visit" or "quicklogin.maintenance") {
+            ImGui.SetNextItemOpen(true);
+        }
+
+        var advancedOpen = ImGui.CollapsingHeader("Advanced (optional)");
+
+        if (!settings.SeenNew) {
+            var headerMin = ImGui.GetItemRectMin();
+            var headerMax = ImGui.GetItemRectMax();
+            var newSize = ImGui.CalcTextSize("NEW!");
+
+            ImGui.GetWindowDrawList().AddText(new Vector2(headerMax.X - newSize.X - 12f, headerMin.Y + (headerMax.Y - headerMin.Y - newSize.Y) * 0.5f), ImGui.ColorConvertFloat4ToU32(Theme.NewTag), "NEW!");
+        }
+
+        if (advancedOpen) {
             ImGui.Spacing();
+
+            var reconnectStart = ImGui.GetCursorScreenPos();
+            var reconnectWidth = ImGui.GetContentRegionAvail().X;
+
             ImGui.TextColored(Theme.Accent, "Automatic Reconnect");
             ImGui.TextColored(Theme.Muted, "After a disconnect or lobby error (like 2002), Quick Login closes the error and logs your last character back in.");
             ImGui.Spacing();
@@ -258,8 +280,92 @@ internal sealed class QuickLoginTweak : Tweak {
             ImGui.TextColored(Theme.Muted, $"Reconnected so far: {settings.RecoveredCount}");
             ImGui.TextColored(Theme.Muted, $"Login errors so far: {settings.AuthErrorCount}");
 
+            Guide.MarkSince("quicklogin.reconnect", reconnectStart, reconnectWidth);
+
+            Menu.Gap();
+
+            var serviceStart = ImGui.GetCursorScreenPos();
+            var serviceWidth = ImGui.GetContentRegionAvail().X;
+
+            Menu.AccentLabel("Service Account", !settings.SeenNew);
+            DrawServiceAccountPicker("Quick");
+
+            Guide.MarkSince("quicklogin.service", serviceStart, serviceWidth);
+
+            Menu.Gap();
+
+            var visitStart = ImGui.GetCursorScreenPos();
+            var visitWidth = ImGui.GetContentRegionAvail().X;
+
+            Menu.AccentLabel("Visiting Another World", !settings.SeenNew);
+
+            var visitPick = DrawVisitBehaviour("Quick", settings.VisitBehaviour);
+            if (visitPick >= 0) {
+                settings.VisitBehaviour = visitPick;
+                Save();
+            }
+
+            Guide.MarkSince("quicklogin.visit", visitStart, visitWidth);
+
+            Menu.Gap();
+
+            var maintenanceStart = ImGui.GetCursorScreenPos();
+            var maintenanceWidth = ImGui.GetContentRegionAvail().X;
+
+            Menu.AccentLabel("All Worlds Maintenance", !settings.SeenNew);
+            ImGui.TextColored(Theme.Muted, "This setting allows you to let Cat Tweaks close the game for you if All Worlds are undergoing maintenance.");
+            ImGui.Spacing();
+
+            var killOnMaintenance = settings.KillOnMaintenance;
+
+            if (Menu.FeatureCheckbox("##QuickLoginKillMaintenance", "Close the game on Server Maintenance", "Only for error 1015 (All Worlds are currently undergoing maintenance).", ref killOnMaintenance)) {
+                settings.KillOnMaintenance = killOnMaintenance;
+                Save();
+            }
+
+            Guide.MarkSince("quicklogin.maintenance", maintenanceStart, maintenanceWidth);
+
             ImGui.Dummy(new Vector2(0f, Widgets.SectionGap));
         }
+    }
+
+    internal static readonly string[] VisitOptions = {
+        "Ask me (Show choices on the overlay)",
+        "Log in where the character is visiting",
+        "Return the character home and log in"
+    };
+
+    internal static int DrawVisitBehaviour(string id, int current) {
+        var index = Math.Clamp(current, 0, VisitOptions.Length - 1);
+        var pick = Widgets.ModernCombo($"##VisitBehaviour{id}", VisitOptions[index], VisitOptions, ImGui.GetContentRegionAvail().X - 2f);
+
+        ImGui.TextColored(Theme.Muted, "What to do when the character is visiting another world or datacenter.");
+        ImGui.Spacing();
+
+        return pick;
+    }
+
+    internal void DrawServiceAccountPicker(string id) {
+        var settings = Config.QuickLogin;
+        var names = settings.ServiceAccountNames;
+        var count = Math.Max(1, names.Count);
+        var items = new List<string>(count);
+
+        for (var i = 0; i < count; i++) {
+            items.Add(i < names.Count && !string.IsNullOrWhiteSpace(names[i]) ? names[i] : $"Service Account {i + 1}");
+        }
+
+        var current = settings.ServiceAccountIndex < 0 ? 0 : settings.ServiceAccountIndex;
+        var preview = current < items.Count ? items[current] : $"Service Account {current + 1} (not detected)";
+        var pick = Widgets.ModernCombo($"##ServiceAccount{id}", preview, items, ImGui.GetContentRegionAvail().X - 2f);
+
+        if (pick >= 0) {
+            settings.ServiceAccountIndex = pick;
+            Save();
+        }
+
+        ImGui.TextColored(Theme.Muted, names.Count > 1 ? $"{names.Count} service accounts detected. The one picked here is selected automatically whenever the game asks you to choose." : "Only one service account detected. If you have more, they will appear here whenever the game asks you about it.");
+        ImGui.Spacing();
     }
 
     private void DrawGroups(QuickLoginSettings settings) {

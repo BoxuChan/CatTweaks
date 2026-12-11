@@ -51,14 +51,25 @@ internal sealed class QuickLoginOverlay : Window {
         IsOpen = true;
     }
 
-    public override bool DrawConditions() => _isOverlayActive() && LobbyScreens.IsOnTitleOrLoginScreens();
+    private bool _focusOnce;
+
+    public override bool DrawConditions() {
+        var shown = (_isOverlayActive() || _engine.PendingVisit != null) && LobbyScreens.IsOnTitleOrLoginScreens();
+
+        if (!shown) {
+            _focusOnce = false;
+        }
+
+        return shown;
+    }
 
     internal void RequestResetPosition() => _resetPosition = true;
     private Vector2 DefaultPosition() => _lastAnchor with { Y = _lastAnchor.Y - 40f * ImGuiHelpers.GlobalScale };
 
     public override void PreDraw() {
-        if (!ImGui.IsAnyItemActive() && !ImGui.GetIO().WantTextInput) {
+        if (!_focusOnce && !ImGui.IsAnyItemActive() && !ImGui.GetIO().WantTextInput) {
             ImGui.SetNextWindowFocus();
+            _focusOnce = true;
         }
 
         Flags = _settings.OverlayMovable ? BaseFlags : BaseFlags | ImGuiWindowFlags.NoMove;
@@ -200,6 +211,11 @@ internal sealed class QuickLoginOverlay : Window {
 
         DrawHeader(contentWidth);
 
+        if (_engine.PendingVisit != null) {
+            DrawVisitChoice(_engine.PendingVisit, contentWidth);
+            return;
+        }
+
         if (_engine.IsBusy) {
             DrawCentredText(string.IsNullOrEmpty(_engine.StatusText) ? "Quick Login is running..." : _engine.StatusText, contentWidth, Rows.WhiteColour);
             DrawCentredText("Hold Shift or press the button to cancel.", contentWidth, Theme.Muted);
@@ -243,6 +259,28 @@ internal sealed class QuickLoginOverlay : Window {
             if (ImGui.Button("Back to title screen", new Vector2(contentWidth, 0))) {
                 _engine.ReturnToTitle();
             }
+        }
+    }
+
+    private void DrawVisitChoice(CharRef target, float width) {
+        var home = WorldInfo.GetWorldName(target.HomeWorld);
+        var visit = _engine.VisitWorldName(target);
+
+        DrawCentredText($"{target.Name} is currently visiting {visit}.", width, Rows.WhiteColour);
+        ImGui.Spacing();
+
+        if (ImGui.Button($"Log on {visit}##visitstay", new Vector2(width, 0f))) {
+            _engine.ResolveVisit(false);
+        }
+
+        if (ImGui.Button($"Return to {home} ({WorldInfo.GetDataCenter(target.HomeWorld).nameDC})##visithome", new Vector2(width, 0f))) {
+            _engine.ResolveVisit(true);
+        }
+
+        ImGui.Spacing();
+
+        if (ImGui.Button("Cancel##visitcancel", new Vector2(width, 0f))) {
+            _engine.ResolveVisit(null);
         }
     }
 
@@ -335,7 +373,7 @@ internal sealed class QuickLoginOverlay : Window {
         }
     }
 
-    private float TitleWidth() => MeasureTitle("Cat Tweaks - QuickLogin").X + 40f;
+    private float TitleWidth() => MeasureTitle("Cat Tweaks - QuickLogin").X + 40f + (_settings.SeenNew ? 0f : ImGui.CalcTextSize("NEW!").X + 8f);
 
     private void DrawHeader(float width) {
         const string title = "Cat Tweaks • Quick Login";
@@ -364,6 +402,19 @@ internal sealed class QuickLoginOverlay : Window {
 
         if (ImGui.IsItemHovered()) {
             ImGui.SetTooltip("Open Quick Login Settings");
+        }
+
+        if (!_settings.SeenNew) {
+            const string newTag = "NEW!";
+
+            var newTagSize = ImGui.CalcTextSize(newTag);
+            var newTagMin = new Vector2(position.X + textSize.X + 8f, origin.Y + Math.Max(0f, (height - newTagSize.Y) * 0.5f));
+
+            list.AddText(newTagMin, ImGui.ColorConvertFloat4ToU32(Theme.NewTag), newTag);
+
+            if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(newTagMin, newTagMin + newTagSize)) {
+                ImGui.SetTooltip("New features! Open Quick Login Settings to try Visiting Another World, the Service Account picker and the maintenance option.");
+            }
         }
 
         ImGui.Spacing();
@@ -403,7 +454,7 @@ internal sealed class QuickLoginOverlay : Window {
             if (combo) {
                 foreach (var chara in row.Chars) {
                     if (ImGui.Selectable(chara.Label)) {
-                        _engine.LoginCharacter(chara);
+                        _engine.StartLogin(chara, _settings.VisitBehaviour);
                     }
                 }
             }
@@ -421,7 +472,7 @@ internal sealed class QuickLoginOverlay : Window {
                 }
 
                 if (ImGui.Button($"{row.Chars[i].Label}##btn{i}", new Vector2(width, 0f))) {
-                    _engine.LoginCharacter(row.Chars[i]);
+                    _engine.StartLogin(row.Chars[i], _settings.VisitBehaviour);
                 }
             }
         }
