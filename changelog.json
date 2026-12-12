@@ -1,13 +1,12 @@
 [
     {
-        "version": "1.5.0.0",
-        "date": "2026-12-11",
+        "version": "1.5.1.0",
+        "date": "2026-12-12",
         "changes": [
-            "QuickLogin: Characters visiting another world or datacenter are now detected. Choose to be asked, log in where they are visiting, or return them home first.",
-            "QuickLogin: New Service Account picker, so the game's service account question answers itself.",
-            "QuickLogin: New option to close the game instead of retrying when All Worlds are undergoing maintenance.",
-            "AutoLogin: Same visiting options and Service Account picker as Quick Login.",
-            "UI: Fixed pages scrolling endlessly past their content."
+            "QuickLogin: Fixed Same Physical Datacenter Travel",
+            "QuickLogin: Sped Up Button Interactions",
+            "QuickLogin: Fixed World Pick on Datacenter",
+            "QuickLogin: Fixed an issue where the wrong character would be logged in"
         ]
     }
 ]

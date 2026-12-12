@@ -20,6 +20,10 @@ using FFXIVClientStructs.FFXIV.Component.GUI;
 
 using CatTweaks.Helpers;
 
+using Lumina.Excel.Sheets;
+
+using Action = System.Action;
+
 namespace CatTweaks.Tweaks.Login;
 
 internal sealed unsafe class LoginEngine : IDisposable {
@@ -70,6 +74,12 @@ internal sealed unsafe class LoginEngine : IDisposable {
     private uint _idPickedDC;
     private string? _pickedWorld;
     private DateTime _pickedWorldTime = DateTime.MinValue;
+    private string _pickedListSignature = string.Empty;
+    private DateTime _worldOpenAt;
+
+    private string _clickSignature = string.Empty;
+    private int _clickStableTicks;
+    private readonly Stopwatch _clickStableTimer = new();
 
     private Screen _screen = Screen.Unknown;
     private bool _hasActed;
@@ -608,7 +618,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
             return false;
         }
 
-        _serviceAccountText ??= Svc.Data.GetExcelSheet<Lumina.Excel.Sheets.Lobby>()?.GetRow(11).Text.ExtractText();
+        _serviceAccountText ??= Svc.Data.GetExcelSheet<Lobby>()?.GetRow(11).Text.ExtractText();
 
         if (string.IsNullOrEmpty(_serviceAccountText)) {
             return false;
@@ -662,7 +672,10 @@ internal sealed unsafe class LoginEngine : IDisposable {
             if (accountIndex >= 0 && accountIndex < count) {
                 StatusText = "Selecting service account...";
 
-                if (_serviceAccountSeenTimer.ElapsedMilliseconds > 600 && EzThrottler.Throttle("CatTweaks.Login.SA", 1500)) {
+                var pickEntries = selectString.Entries;
+                var pickReady = accountIndex < pickEntries.Length && !string.IsNullOrWhiteSpace(pickEntries[accountIndex].Text);
+
+                if (pickReady && EzThrottler.Throttle("CatTweaks.Login.SA", 1500)) {
                     _autoPickTime = DateTime.UtcNow;
                     selectString.Entries.ElementAt(accountIndex).Select();
                 }
@@ -859,9 +872,9 @@ internal sealed unsafe class LoginEngine : IDisposable {
             return false;
         }
 
-        TryGetVisitWorld(target, out var world);
+        TryGetVisitWorld(target, out _);
 
-        var goHome = _visitBehaviour == 2 && WorldInfo.GetDataCenter(world).idDC != WorldInfo.GetDataCenter(target.HomeWorld).idDC;
+        var goHome = _visitBehaviour == 2;
 
         _loginWhereVisiting = _visitBehaviour == 1 || goHome;
         _returnHomeTarget = goHome ? target : null;
@@ -881,7 +894,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
         return true;
     }
 
-    private ushort LoginWorldFor(CharRef target) => (_loginWhereVisiting || _recovering) && TryGetVisitWorld(target, out var world) ? world : target.HomeWorld;
+    private ushort LoginWorldFor(CharRef target) => (_loginWhereVisiting || _recovering) && TryGetVisitWorld(target, out var world) && !WorldInfo.SamePhysicalDC(world, target.HomeWorld) ? world : target.HomeWorld;
 
     private void UpdateCurrentWorlds(Dictionary<ulong, ushort> worlds) {
         var changed = false;
@@ -1061,6 +1074,9 @@ internal sealed unsafe class LoginEngine : IDisposable {
         _listSettleTimer.Reset();
         _idPickedDC = 0;
         _pickedWorld = null;
+        _worldOpenAt = default;
+        _clickSignature = string.Empty;
+        _clickStableTicks = 0;
 
         if (forceBack) {
             _taskManager.Enqueue(BackToTitle, "BackToTitle");
@@ -1104,6 +1120,12 @@ internal sealed unsafe class LoginEngine : IDisposable {
     }
 
     private static bool MatchesTarget(AddonMaster._CharaSelectListMenu.Character lobbyCharacter, CharRef target) {
+        var contentId = lobbyCharacter.Entry->ContentId;
+
+        if (target.ContentId != 0 && contentId != 0) {
+            return contentId == target.ContentId;
+        }
+
         if (string.Equals(lobbyCharacter.Name, target.Name, StringComparison.Ordinal)) {
             return target.HomeWorld == 0 || lobbyCharacter.HomeWorld == target.HomeWorld;
         }
@@ -1336,7 +1358,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
 
         UpdateCurrentWorlds(LobbyScreens.ReadCurrentWorldsOnDC());
 
-        if (!_loginWhereVisiting && !_recovering && !_visitHandled && TryGetVisitWorld(target, out var visitWorld)) {
+        if (!_loginWhereVisiting && !_recovering && !_visitHandled && TryGetVisitWorld(target, out _)) {
             if (_visitBehaviour < 0) {
                 _visitBehaviour = _settings.VisitBehaviour;
             }
@@ -1345,7 +1367,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
                 return true;
             }
 
-            if (WorldInfo.GetDataCenter(visitWorld).idDC != LobbyScreens.GetCurrentDC()) {
+            if (WorldInfo.GetDataCenter(LoginWorldFor(target)).idDC != LobbyScreens.GetCurrentDC()) {
                 _retryRequested = true;
             }
 
@@ -1359,6 +1381,21 @@ internal sealed unsafe class LoginEngine : IDisposable {
             _pickedWorld = null;
 
             if (LobbyScreens.IsLobbyLocked() || LobbyScreens.IsInQueue() || LobbyScreens.IsErrorVisible()) {
+                return false;
+            }
+
+            var clickSignature = string.Join(",", menu.Characters.Select(character => $"{character.Index}:{character.Entry->ContentId}"));
+
+            if (clickSignature != _clickSignature) {
+                _clickSignature = clickSignature;
+                _clickStableTicks = 0;
+                _clickStableTimer.Restart();
+                return false;
+            }
+
+            _clickStableTicks++;
+
+            if (_clickStableTicks < 8 || _clickStableTimer.ElapsedMilliseconds < 400) {
                 return false;
             }
 
@@ -1390,11 +1427,13 @@ internal sealed unsafe class LoginEngine : IDisposable {
         var onTargetDC = (targetDC != 0 && currentDC != 0 && targetDC == currentDC) || LobbyScreens.ReadCharactersOnDC().Any(character => IsSameCharacter(character, target) || string.Equals(character.Name, target.Name, StringComparison.Ordinal));
 
         if (onTargetDC && !string.IsNullOrWhiteSpace(worldName)) {
-            if (_pickedWorld == worldName && (DateTime.UtcNow - _pickedWorldTime).TotalSeconds < 2.5) {
-                return false;
-            }
+            var listSignature = string.Join(",", menu.Characters.Select(character => character.Name));
 
-            if (_pickedWorld == worldName && (DateTime.UtcNow - _pickedWorldTime).TotalSeconds >= 2.5) {
+            if (_pickedWorld == worldName) {
+                if (listSignature == _pickedListSignature && (DateTime.UtcNow - _pickedWorldTime).TotalSeconds < 15) {
+                    return false;
+                }
+
                 _pickedWorld = null;
             }
 
@@ -1402,16 +1441,16 @@ internal sealed unsafe class LoginEngine : IDisposable {
                 return false;
             }
 
-            if (AddonHelpers.TryGet("_CharaSelectWorldServer", out var worldServerAddon) && worldServerAddon != null) {
+            if (AddonHelpers.Ready("_CharaSelectWorldServer", out var worldServerAddon)) {
                 var worldServer = new AddonMaster._CharaSelectWorldServer(worldServerAddon);
                 var world = worldServer.Worlds.FirstOrDefault(option => string.Equals(option.Name, worldName, StringComparison.OrdinalIgnoreCase) || option.Name.Contains(worldName, StringComparison.OrdinalIgnoreCase));
 
                 if (world != null) {
-                    if (EzThrottler.Throttle("CatTweaks.Login.WorldPick", 1500)) {
-                        _pickedWorld = worldName;
-                        _pickedWorldTime = DateTime.UtcNow;
-                        world.Select();
-                    }
+                    _pickedWorld = worldName;
+                    _pickedWorldTime = DateTime.UtcNow;
+                    _pickedListSignature = listSignature;
+                    _worldOpenAt = default;
+                    world.Select();
 
                     return false;
                 }
@@ -1420,7 +1459,8 @@ internal sealed unsafe class LoginEngine : IDisposable {
                     var available = string.Join(", ", worldServer.Worlds.Select(option => option.Name));
                     Svc.Log.Warning($"[Cat Tweaks] Quick Login: World '{worldName}' not found in _CharaSelectWorldServer. Available: [{available}]");
                 }
-            } else if (EzThrottler.Throttle("CatTweaks.Login.OpenWorld", 1500)) {
+            } else if (_worldOpenAt == default || (DateTime.UtcNow - _worldOpenAt).TotalSeconds > 10) {
+                _worldOpenAt = DateTime.UtcNow;
                 menu.World();
             }
 

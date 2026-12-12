@@ -32,10 +32,11 @@ internal sealed partial class Menu : Window, IDisposable {
 
     private string _selected;
     private float _contentBottom;
+    private string? _scrollPage;
     private string? _viewedNewKey;
     private ISharedImmediateTexture? _icon;
 
-    internal Menu(Config config, IReadOnlyList<Tweak> tweaks, Action saveConfig, IDalamudPluginInterface pluginInterface, ITextureProvider texture, Func<SupporterInfo?> supporter) : base("Cat Tweaks  |  v1.5.0.0###CatTweaksMain", ImGuiWindowFlags.NoScrollbar, forceMainWindow: false) {
+    internal Menu(Config config, IReadOnlyList<Tweak> tweaks, Action saveConfig, IDalamudPluginInterface pluginInterface, ITextureProvider texture, Func<SupporterInfo?> supporter) : base("Cat Tweaks  |  v1.5.1.0###CatTweaksMain", ImGuiWindowFlags.NoScrollbar, forceMainWindow: false) {
         _config = config;
         _tweaks = tweaks;
         _saveConfig = saveConfig;
@@ -204,6 +205,20 @@ internal sealed partial class Menu : Window, IDisposable {
             if (ImGui.BeginChild("##Content", new Vector2(0, topHeight), false, flags)) {
                 childPos = ImGui.GetWindowPos();
                 childSize = ImGui.GetWindowSize();
+
+                if (_scrollPage != _selected) {
+                    _scrollPage = _selected;
+                    _contentBottom = 0f;
+
+                    ImGui.SetScrollY(0f);
+                } else if (_contentBottom > 0f) {
+                    var maxScroll = Math.Max(0f, _contentBottom - childSize.Y);
+
+                    if (ImGui.GetScrollY() > maxScroll + 1f) {
+                        ImGui.SetScrollY(maxScroll);
+                    }
+                }
+
                 var blockHeight = Math.Min(childSize.Y, Math.Max(1f, Math.Max(_contentBottom, childSize.Y) - ImGui.GetScrollY()));
                 BlockMove("##NoMoveContent", childPos, childPos + new Vector2(Math.Max(1f, childSize.X - 14f), blockHeight));
 

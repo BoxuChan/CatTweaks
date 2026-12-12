@@ -91,4 +91,19 @@ internal static class WorldInfo {
 
         return result.OrderBy(dataCenter => dataCenter.Region).ThenBy(dataCenter => dataCenter.Name).ToList();
     }
+
+    internal static bool SamePhysicalDC(ushort a, ushort b) {
+        if (a == 0 || b == 0) {
+            return false;
+        }
+
+        if (a == b) {
+            return true;
+        }
+
+        var regionA = GetDataCenter(a).Region;
+        var regionB = GetDataCenter(b).Region;
+
+        return regionA != LoginRegion.Unknown && regionA == regionB;
+    }
 }

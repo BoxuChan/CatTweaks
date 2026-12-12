@@ -19,6 +19,7 @@ namespace CatTweaks.Tweaks;
 internal sealed class AutoLoginTweak : Tweak {
     private const int SettleDelayMs = 2500;
     private const int RelaunchWindowMinutes = 5;
+    private int _titleFrames;
 
     private readonly AutoLoginSettings _settings;
     private readonly QuickLoginTweak _quickLogin;
@@ -92,6 +93,7 @@ internal sealed class AutoLoginTweak : Tweak {
 
         if (!LobbyScreens.IsTitleReady()) {
             _titleTimer.Reset();
+            _titleFrames = 0;
             return;
         }
 
@@ -99,7 +101,9 @@ internal sealed class AutoLoginTweak : Tweak {
             _titleTimer.Restart();
         }
 
-        if (_titleTimer.ElapsedMilliseconds < SettleDelayMs || _quickLogin.Engine.IsBusy) {
+        _titleFrames++;
+
+        if (_titleFrames < 30 || _titleTimer.ElapsedMilliseconds < 500 || LobbyScreens.IsLobbyLocked() || _quickLogin.Engine.IsBusy) {
             return;
         }
 
