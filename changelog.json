@@ -1,12 +1,10 @@
 [
     {
-        "version": "1.5.1.0",
-        "date": "2026-12-12",
+        "version": "1.5.2.0",
+        "date": "2026-12-13",
         "changes": [
-            "QuickLogin: Fixed Same Physical Datacenter Travel",
-            "QuickLogin: Sped Up Button Interactions",
-            "QuickLogin: Fixed World Pick on Datacenter",
-            "QuickLogin: Fixed an issue where the wrong character would be logged in"
+            "QuickLogin: Fixed World Pick on Datacenter (Again)",
+            "QuickLogin: Added Adaptive Speed Times"
         ]
     }
 ]

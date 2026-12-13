@@ -53,7 +53,7 @@ public class CatTweaks : IDalamudPlugin {
             var configFile = _pluginInterface.ConfigFile;
 
             if (_config.Version < 2 && configFile.Exists) {
-                var backup = configFile.FullName + ".pre-1.5.1.0.bak";
+                var backup = configFile.FullName + ".pre-1.5.2.0.bak";
                 if (!File.Exists(backup)) {
                     configFile.CopyTo(backup);
                 }

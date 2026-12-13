@@ -77,6 +77,9 @@ public class QuickLoginSettings {
     public string LaunchArgs { get; set; } = string.Empty;
     public bool LaunchDetected { get; set; } = false;
     public bool SeenNew { get; set; } = false;
+    public double WorldWait { get; set; } = 0;
+    public double OpenWorldWait { get; set; } = 0;
+    public double ReturnOpenWait { get; set; } = 0;
 }
 
 public class AutoLoginSettings {
@@ -123,6 +126,9 @@ public class Config : IPluginConfiguration {
         QuickLogin.Accounts.RemoveAll(account => account == null);
         QuickLogin.ServiceAccountNames ??= new List<string>();
         QuickLogin.CurrentWorlds ??= new Dictionary<ulong, ushort>();
+        QuickLogin.WorldWait = QuickLogin.WorldWait is >= 1200 and <= 2500 ? QuickLogin.WorldWait : 0;
+        QuickLogin.OpenWorldWait = QuickLogin.OpenWorldWait is >= 600 and <= 1500 ? QuickLogin.OpenWorldWait : 0;
+        QuickLogin.ReturnOpenWait = QuickLogin.ReturnOpenWait is >= 800 and <= 2000 ? QuickLogin.ReturnOpenWait : 0;
 
         foreach (var key in QuickLogin.CurrentWorlds.Where(entry => entry.Key == 0 || entry.Value == 0).Select(entry => entry.Key).ToList()) {
             QuickLogin.CurrentWorlds.Remove(key);

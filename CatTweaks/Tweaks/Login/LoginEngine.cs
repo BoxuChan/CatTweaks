@@ -74,8 +74,11 @@ internal sealed unsafe class LoginEngine : IDisposable {
     private uint _idPickedDC;
     private string? _pickedWorld;
     private DateTime _pickedWorldTime = DateTime.MinValue;
-    private string _pickedListSignature = string.Empty;
-    private DateTime _worldOpenAt;
+    private AdaptiveWait _worldWait = new(1200, 2500);
+    private AdaptiveWait _openWorldWait = new(600, 1500);
+    private AdaptiveWait _returnOpenWait = new(800, 2000);
+    private long _openWorldAt;
+    private long _returnOpenAt;
 
     private string _clickSignature = string.Empty;
     private int _clickStableTicks;
@@ -123,6 +126,8 @@ internal sealed unsafe class LoginEngine : IDisposable {
     private long _returnListSeenAt;
     private long _returnProceedSeenAt;
     private long _returnProceedAt;
+    private long _returnGenericSeenAt;
+    private long _returnGenericAt;
 
     internal LoginEngine(CharacterRegistry reg, QuickLoginSettings settings, Action save, Func<CharRef?> currentChar, Func<bool> isActive) {
         _registry = reg;
@@ -131,6 +136,21 @@ internal sealed unsafe class LoginEngine : IDisposable {
         _getCurrentCharacter = currentChar;
         _isTweakActive = isActive;
         _lastCharacter = settings.LastCharacter;
+
+        _worldWait = new AdaptiveWait(1200, 2500, settings.WorldWait, value => {
+            _settings.WorldWait = value;
+            _save();
+        });
+
+        _openWorldWait = new AdaptiveWait(600, 1500, settings.OpenWorldWait, value => {
+            _settings.OpenWorldWait = value;
+            _save();
+        });
+
+        _returnOpenWait = new AdaptiveWait(800, 2000, settings.ReturnOpenWait, value => {
+            _settings.ReturnOpenWait = value;
+            _save();
+        });
 
         Svc.Framework.Update += OnUpdate;
     }
@@ -395,6 +415,9 @@ internal sealed unsafe class LoginEngine : IDisposable {
             _returnListSeenAt = 0;
             _returnProceedSeenAt = 0;
             _returnProceedAt = 0;
+            _returnGenericSeenAt = 0;
+            _returnGenericAt = 0;
+            _returnOpenAt = 0;
             _returnStartedAt = Environment.TickCount64;
             _returnQuietSince = _returnStartedAt;
             _returnMenuOpenedAt = _returnStartedAt;
@@ -672,10 +695,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
             if (accountIndex >= 0 && accountIndex < count) {
                 StatusText = "Selecting service account...";
 
-                var pickEntries = selectString.Entries;
-                var pickReady = accountIndex < pickEntries.Length && !string.IsNullOrWhiteSpace(pickEntries[accountIndex].Text);
-
-                if (pickReady && EzThrottler.Throttle("CatTweaks.Login.SA", 1500)) {
+                if (_serviceAccountSeenTimer.ElapsedMilliseconds > 600 && EzThrottler.Throttle("CatTweaks.Login.SA", 1500)) {
                     _autoPickTime = DateTime.UtcNow;
                     selectString.Entries.ElementAt(accountIndex).Select();
                 }
@@ -968,6 +988,11 @@ internal sealed unsafe class LoginEngine : IDisposable {
             failed = true;
         } else if (_returnStage == 0) {
             if (AddonHelpers.Ready("ContextMenu", out var contextAddon)) {
+                if (_returnOpenAt != 0) {
+                    _returnOpenWait.Succeeded(now - _returnOpenAt);
+                    _returnOpenAt = 0;
+                }
+
                 var needles = LobbyScreens.ReturnHomeNeedles;
 
                 foreach (var entry in new AddonMaster.ContextMenu(contextAddon).Entries) {
@@ -990,12 +1015,17 @@ internal sealed unsafe class LoginEngine : IDisposable {
                     contextAddon->Close(true);
                     failed = true;
                 }
-            } else if (LobbyScreens.IsCharListReady() && !LobbyScreens.IsLobbyLocked() && AddonHelpers.TryGet("_CharaSelectListMenu", out var list) && EzThrottler.Throttle("CatTweaks.Login.ReturnOpen", 2000)) {
+            } else if (LobbyScreens.IsCharListReady() && !LobbyScreens.IsLobbyLocked() && AddonHelpers.TryGet("_CharaSelectListMenu", out var list) && EzThrottler.Throttle("CatTweaks.Login.ReturnOpen", (int) _returnOpenWait.Ms)) {
                 var match = new AddonMaster._CharaSelectListMenu(list).Characters.FirstOrDefault(character => MatchesTarget(character, target));
 
                 if (match != null) {
+                    if (_returnOpenAt != 0) {
+                        _returnOpenWait.Failed();
+                    }
+
                     match.OpenContextMenu();
                     _returnMenuOpenedAt = now;
+                    _returnOpenAt = now;
                 }
             }
         } else if (_returnStage == 1 && AddonHelpers.Ready("LobbyDKTWorldList", out var travelList)) {
@@ -1016,6 +1046,16 @@ internal sealed unsafe class LoginEngine : IDisposable {
 
             if (now - _returnProceedSeenAt > 1500 && now - _returnProceedAt > 10000 && ClickReturnConfirm(travelCheck)) {
                 _returnProceedAt = now;
+            }
+
+            _returnQuietSince = now;
+        } else if (_returnStage == 1 && AddonHelpers.Ready("LobbyWKTCheckHome", out var homeCheck)) {
+            if (_returnGenericSeenAt == 0) {
+                _returnGenericSeenAt = now;
+            }
+
+            if (now - _returnGenericSeenAt > 1500 && now - _returnGenericAt > 10000 && ClickReturnConfirm(homeCheck)) {
+                _returnGenericAt = now;
             }
 
             _returnQuietSince = now;
@@ -1074,7 +1114,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
         _listSettleTimer.Reset();
         _idPickedDC = 0;
         _pickedWorld = null;
-        _worldOpenAt = default;
+        _openWorldAt = 0;
         _clickSignature = string.Empty;
         _clickStableTicks = 0;
 
@@ -1378,6 +1418,10 @@ internal sealed unsafe class LoginEngine : IDisposable {
         var match = menu.Characters.FirstOrDefault(character => MatchesTarget(character, target));
 
         if (match != null) {
+            if (_pickedWorld != null) {
+                _worldWait.Succeeded((DateTime.UtcNow - _pickedWorldTime).TotalMilliseconds);
+            }
+
             _pickedWorld = null;
 
             if (LobbyScreens.IsLobbyLocked() || LobbyScreens.IsInQueue() || LobbyScreens.IsErrorVisible()) {
@@ -1395,7 +1439,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
 
             _clickStableTicks++;
 
-            if (_clickStableTicks < 8 || _clickStableTimer.ElapsedMilliseconds < 400) {
+            if (_clickStableTicks < 8 || _clickStableTimer.ElapsedMilliseconds < Math.Clamp(Svc.Framework.UpdateDelta.TotalMilliseconds * 12, 200, 800)) {
                 return false;
             }
 
@@ -1427,13 +1471,12 @@ internal sealed unsafe class LoginEngine : IDisposable {
         var onTargetDC = (targetDC != 0 && currentDC != 0 && targetDC == currentDC) || LobbyScreens.ReadCharactersOnDC().Any(character => IsSameCharacter(character, target) || string.Equals(character.Name, target.Name, StringComparison.Ordinal));
 
         if (onTargetDC && !string.IsNullOrWhiteSpace(worldName)) {
-            var listSignature = string.Join(",", menu.Characters.Select(character => character.Name));
+            if (_pickedWorld == worldName && (DateTime.UtcNow - _pickedWorldTime).TotalMilliseconds < 2500) {
+                return false;
+            }
 
             if (_pickedWorld == worldName) {
-                if (listSignature == _pickedListSignature && (DateTime.UtcNow - _pickedWorldTime).TotalSeconds < 15) {
-                    return false;
-                }
-
+                _worldWait.Failed();
                 _pickedWorld = null;
             }
 
@@ -1441,16 +1484,21 @@ internal sealed unsafe class LoginEngine : IDisposable {
                 return false;
             }
 
-            if (AddonHelpers.Ready("_CharaSelectWorldServer", out var worldServerAddon)) {
+            if (AddonHelpers.TryGet("_CharaSelectWorldServer", out var worldServerAddon) && worldServerAddon != null) {
+                if (_openWorldAt != 0) {
+                    _openWorldWait.Succeeded(Environment.TickCount64 - _openWorldAt);
+                    _openWorldAt = 0;
+                }
+
                 var worldServer = new AddonMaster._CharaSelectWorldServer(worldServerAddon);
                 var world = worldServer.Worlds.FirstOrDefault(option => string.Equals(option.Name, worldName, StringComparison.OrdinalIgnoreCase) || option.Name.Contains(worldName, StringComparison.OrdinalIgnoreCase));
 
                 if (world != null) {
-                    _pickedWorld = worldName;
-                    _pickedWorldTime = DateTime.UtcNow;
-                    _pickedListSignature = listSignature;
-                    _worldOpenAt = default;
-                    world.Select();
+                    if (EzThrottler.Throttle("CatTweaks.Login.WorldPick", (int) _worldWait.Ms)) {
+                        _pickedWorld = worldName;
+                        _pickedWorldTime = DateTime.UtcNow;
+                        world.Select();
+                    }
 
                     return false;
                 }
@@ -1459,8 +1507,12 @@ internal sealed unsafe class LoginEngine : IDisposable {
                     var available = string.Join(", ", worldServer.Worlds.Select(option => option.Name));
                     Svc.Log.Warning($"[Cat Tweaks] Quick Login: World '{worldName}' not found in _CharaSelectWorldServer. Available: [{available}]");
                 }
-            } else if (_worldOpenAt == default || (DateTime.UtcNow - _worldOpenAt).TotalSeconds > 10) {
-                _worldOpenAt = DateTime.UtcNow;
+            } else if (EzThrottler.Throttle("CatTweaks.Login.OpenWorld", (int) _openWorldWait.Ms)) {
+                if (_openWorldAt != 0) {
+                    _openWorldWait.Failed();
+                }
+
+                _openWorldAt = Environment.TickCount64;
                 menu.World();
             }
 

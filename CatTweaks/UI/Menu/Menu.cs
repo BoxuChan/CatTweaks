@@ -15,6 +15,8 @@ using Dalamud.Plugin.Services;
 using CatTweaks.Helpers;
 using CatTweaks.Tweaks;
 
+using Dalamud.Interface.Utility;
+
 namespace CatTweaks.UI;
 
 internal sealed partial class Menu : Window, IDisposable {
@@ -36,7 +38,7 @@ internal sealed partial class Menu : Window, IDisposable {
     private string? _viewedNewKey;
     private ISharedImmediateTexture? _icon;
 
-    internal Menu(Config config, IReadOnlyList<Tweak> tweaks, Action saveConfig, IDalamudPluginInterface pluginInterface, ITextureProvider texture, Func<SupporterInfo?> supporter) : base("Cat Tweaks  |  v1.5.1.0###CatTweaksMain", ImGuiWindowFlags.NoScrollbar, forceMainWindow: false) {
+    internal Menu(Config config, IReadOnlyList<Tweak> tweaks, Action saveConfig, IDalamudPluginInterface pluginInterface, ITextureProvider texture, Func<SupporterInfo?> supporter) : base("Cat Tweaks  |  v1.5.2.0###CatTweaksMain", ImGuiWindowFlags.NoScrollbar, forceMainWindow: false) {
         _config = config;
         _tweaks = tweaks;
         _saveConfig = saveConfig;
@@ -46,7 +48,7 @@ internal sealed partial class Menu : Window, IDisposable {
 
         _selected = AboutKey;
 
-        var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
+        var scale = ImGuiHelpers.GlobalScale;
 
         Size = new Vector2(820f, 540f) * scale;
         SizeCondition = ImGuiCond.FirstUseEver;
