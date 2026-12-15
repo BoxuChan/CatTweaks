@@ -1,4 +1,5 @@
 using System;
+using System.Numerics;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -13,6 +14,8 @@ namespace CatTweaks;
 
 public class AccountData {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string LauncherKey { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
     public List<CharRef> Known { get; set; } = new();
     public Dictionary<LoginRegion, List<CharRef>> PinnedByRegion { get; set; } = new();
     public List<CharRef> PinnedCustom { get; set; } = new();
@@ -61,6 +64,24 @@ public class QuickLoginSettings {
         return account;
     }
 
+    public string AccountLabel(AccountData account) {
+        var count = account.Known.Count;
+        var characters = $"{count} character{(count == 1 ? "" : "s")}";
+
+        if (account.LauncherKey.Length == 0) {
+            return $"Account 0: Unbound Account ({characters})";
+        }
+
+        var number = Accounts.Where(other => other.LauncherKey.Length > 0).ToList().IndexOf(account) + 1;
+        var name = account.Name;
+
+        if (string.IsNullOrEmpty(name)) {
+            name = count == 0 ? "No characters yet" : string.Join(", ", account.Known.Take(2).Select(known => known.Name));
+        }
+
+        return $"Account {number}: {name} ({characters})";
+    }
+
     public int ServiceAccountIndex { get; set; } = -1;
     public List<string> ServiceAccountNames { get; set; } = new();
     public bool KillOnMaintenance { get; set; } = false;
@@ -77,6 +98,7 @@ public class QuickLoginSettings {
     public string LaunchArgs { get; set; } = string.Empty;
     public bool LaunchDetected { get; set; } = false;
     public bool SeenNew { get; set; } = false;
+    public bool SeenAccountPicker { get; set; } = false;
     public double WorldWait { get; set; } = 0;
     public double OpenWorldWait { get; set; } = 0;
     public double ReturnOpenWait { get; set; } = 0;
@@ -109,6 +131,16 @@ public class HotbarSwapSettings {
     public List<string> SimpleOff { get; set; } = new();
 }
 
+public class FCBuffsSettings {
+    public bool Enabled { get; set; } = false;
+    public bool AutoLoad { get; set; } = false;
+    public bool SeenNew { get; set; } = false;
+    public bool CustomColors { get; set; } = false;
+    public float Hue { get; set; } = 145f;
+    public Vector3 TextColor { get; set; } = new(0.788f, 1f, 0.894f);
+    public Vector3 GlowColor { get; set; } = new(0.039f, 0.373f, 0.141f);
+}
+
 public class Config : IPluginConfiguration {
     public int Version { get; set; } = 1;
     public bool IsEnabled { get; set; } = true;
@@ -116,11 +148,13 @@ public class Config : IPluginConfiguration {
     public QuickLoginSettings QuickLogin { get; set; } = new();
     public AutoLoginSettings AutoLogin { get; set; } = new();
     public HotbarSwapSettings HotbarSwap { get; set; } = new();
+    public FCBuffsSettings FCBuffs { get; set; } = new();
 
     internal void Sanitize() {
         QuickLogin ??= new QuickLoginSettings();
         AutoLogin ??= new AutoLoginSettings();
         HotbarSwap ??= new HotbarSwapSettings();
+        FCBuffs ??= new FCBuffsSettings();
 
         QuickLogin.Accounts ??= new List<AccountData>();
         QuickLogin.Accounts.RemoveAll(account => account == null);

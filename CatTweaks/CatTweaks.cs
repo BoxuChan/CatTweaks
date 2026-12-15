@@ -53,7 +53,7 @@ public class CatTweaks : IDalamudPlugin {
             var configFile = _pluginInterface.ConfigFile;
 
             if (_config.Version < 2 && configFile.Exists) {
-                var backup = configFile.FullName + ".pre-1.5.2.0.bak";
+                var backup = configFile.FullName + ".pre-1.6.0.0.bak";
                 if (!File.Exists(backup)) {
                     configFile.CopyTo(backup);
                 }
@@ -61,8 +61,12 @@ public class CatTweaks : IDalamudPlugin {
 
             _config.Sanitize();
 
-            if (_config.Version < 2) {
-                _config.Version = 2;
+            if (_config.Version < 3) {
+                _config.Version = 3;
+                _config.QuickLogin.SeenNew = false;
+                _config.QuickLogin.SeenAccountPicker = false;
+                _config.AutoLogin.SeenNew = false;
+                _config.FCBuffs.SeenNew = false;
                 _pluginInterface.SavePluginConfig(_config);
             }
         } catch { }
@@ -77,7 +81,7 @@ public class CatTweaks : IDalamudPlugin {
         _tweaks.Add(_autoRelaunch);
 
         _tweaks.Add(new AbilityFixTweak(_config, SaveConfig));
-
+        _tweaks.Add(new FCBuffsTweak(_config, SaveConfig));
         _tweaks.Add(new LightManagerTweak(_config, SaveConfig));
 
         _ = CheckSupporterAsync();

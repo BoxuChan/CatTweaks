@@ -1,10 +1,10 @@
 [
     {
-        "version": "1.5.2.0",
-        "date": "2026-12-13",
+        "version": "1.6.0.0",
+        "date": "2026-12-16",
         "changes": [
-            "QuickLogin: Fixed World Pick on Datacenter (Again)",
-            "QuickLogin: Added Adaptive Speed Times"
+            "AutoLogin & QuickLogin: Improved Account Picker through detection with XIVLauncher, with a separate character list per account",
+            "FC Buffs: Remaining Time Displayed under Free Company Buffs"
         ]
     }
 ]

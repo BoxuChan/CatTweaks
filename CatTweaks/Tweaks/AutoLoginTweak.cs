@@ -19,8 +19,8 @@ namespace CatTweaks.Tweaks;
 internal sealed class AutoLoginTweak : Tweak {
     private const int SettleDelayMs = 1500;
     private const int RelaunchWindowMinutes = 5;
-    private int _titleFrames;
 
+    private readonly AccountSelector _accountSelector = new();
     private readonly AutoLoginSettings _settings;
     private readonly QuickLoginTweak _quickLogin;
     private readonly Stopwatch _titleTimer = new();
@@ -93,15 +93,12 @@ internal sealed class AutoLoginTweak : Tweak {
 
         if (!LobbyScreens.IsTitleReady()) {
             _titleTimer.Reset();
-            _titleFrames = 0;
             return;
         }
 
         if (!_titleTimer.IsRunning) {
             _titleTimer.Restart();
         }
-
-        _titleFrames++;
 
         if (_titleTimer.ElapsedMilliseconds < SettleDelayMs || _quickLogin.Engine.IsBusy) {
             return;
@@ -152,6 +149,9 @@ internal sealed class AutoLoginTweak : Tweak {
 
         using var disabled = ImRaii.Disabled(!enabled);
 
+        Menu.Heading("Game Account", !Config.QuickLogin.SeenAccountPicker);
+        DrawAccountPicker();
+
         Menu.Heading("Which character do you want to automatically log onto?");
 
         var charStart = ImGui.GetCursorScreenPos();
@@ -161,7 +161,7 @@ internal sealed class AutoLoginTweak : Tweak {
 
         Guide.MarkSince("autologin.character", charStart, charWidth);
 
-        Menu.Heading("Service Account", !settings.SeenNew);
+        Menu.Heading("Service Account");
 
         var serviceStart = ImGui.GetCursorScreenPos();
         var serviceWidth = ImGui.GetContentRegionAvail().X;
@@ -170,7 +170,7 @@ internal sealed class AutoLoginTweak : Tweak {
 
         Guide.MarkSince("autologin.service", serviceStart, serviceWidth);
 
-        Menu.Heading("Visiting Another World", !settings.SeenNew);
+        Menu.Heading("Visiting Another World");
 
         var visitStart = ImGui.GetCursorScreenPos();
         var visitWidth = ImGui.GetContentRegionAvail().X;
@@ -198,8 +198,29 @@ internal sealed class AutoLoginTweak : Tweak {
         Guide.MarkSince("autologin.restart", restartStart, restartWidth);
     }
 
+    private void DrawAccountPicker() {
+        _accountSelector.Draw(Config.QuickLogin, Save);
+
+        if (Config.QuickLogin.Accounts.Count < 2) {
+            ImGui.TextColored(Theme.Muted, "Only one game account detected. If you have more, they appear here once Cat sees them.");
+            ImGui.Spacing();
+        }
+    }
+
     private void DrawPicker(AutoLoginSettings settings) {
-        var all = _quickLogin.Registry.AllKnownCharacters().OrderBy(character => WorldInfo.GetWorldName(character.HomeWorld), StringComparer.OrdinalIgnoreCase).ThenBy(character => character.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        var accounts = Config.QuickLogin.Accounts;
+
+        if (_quickLogin.Registry.LauncherKey.Length == 0) {
+            ImGui.TextColored(Theme.Warn, "Account Detection is Off (XIVLauncher Not Detected).");
+
+            if (ImGui.IsItemHovered()) {
+                ImGui.SetTooltip("Automatic account switching requires XIVLauncher, which stores the account you launched the game with. Without it, all characters stay in one account list.");
+            }
+
+            ImGui.Spacing();
+        }
+
+        var all = (accounts.Count > 1 ? Config.QuickLogin.Active.Known : _quickLogin.Registry.AllKnownCharacters()).OrderBy(character => WorldInfo.GetWorldName(character.HomeWorld), StringComparer.OrdinalIgnoreCase).ThenBy(character => character.Name, StringComparer.OrdinalIgnoreCase).ToList();
 
         if (all.Count == 0) {
             ImGui.TextColored(Theme.Warn, "No characters yet. Open Quick Login's Character Picker and scan your characters first.");

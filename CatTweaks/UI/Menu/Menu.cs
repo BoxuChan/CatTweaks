@@ -38,7 +38,7 @@ internal sealed partial class Menu : Window, IDisposable {
     private string? _viewedNewKey;
     private ISharedImmediateTexture? _icon;
 
-    internal Menu(Config config, IReadOnlyList<Tweak> tweaks, Action saveConfig, IDalamudPluginInterface pluginInterface, ITextureProvider texture, Func<SupporterInfo?> supporter) : base("Cat Tweaks  |  v1.5.2.0###CatTweaksMain", ImGuiWindowFlags.NoScrollbar, forceMainWindow: false) {
+    internal Menu(Config config, IReadOnlyList<Tweak> tweaks, Action saveConfig, IDalamudPluginInterface pluginInterface, ITextureProvider texture, Func<SupporterInfo?> supporter) : base("Cat Tweaks  |  v1.6.0.0###CatTweaksMain", ImGuiWindowFlags.NoScrollbar, forceMainWindow: false) {
         _config = config;
         _tweaks = tweaks;
         _saveConfig = saveConfig;
@@ -358,6 +358,7 @@ internal sealed partial class Menu : Window, IDisposable {
     private bool IsNewUnseen(string key) => key switch {
         "QuickLogin" => !_config.QuickLogin.SeenNew,
         "AutoLogin" => !_config.AutoLogin.SeenNew,
+        "FCBuffs" => !_config.FCBuffs.SeenNew,
         _ => false
     };
 
@@ -367,6 +368,9 @@ internal sealed partial class Menu : Window, IDisposable {
             _saveConfig();
         } else if (key == "AutoLogin" && !_config.AutoLogin.SeenNew) {
             _config.AutoLogin.SeenNew = true;
+            _saveConfig();
+        } else if (key == "FCBuffs" && !_config.FCBuffs.SeenNew) {
+            _config.FCBuffs.SeenNew = true;
             _saveConfig();
         }
     }

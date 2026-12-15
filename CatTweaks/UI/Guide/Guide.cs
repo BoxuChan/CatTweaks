@@ -39,7 +39,13 @@ internal static class Guide {
         new("AbilityFix", "abilityfix.cross", "Controller players", "Tick this if you use cross hotbars and want them fixed too. If you only use regular hotbars, you can leave it off."),
         new("AbilityFix", "abilityfix.mode", "Which abilities?", "Out of the box it only fixes the simple ones, like Cure II becoming Cure, which only heal more. Spells that add something, like Medica II's regen, are left alone so you don't lose the extra effect. Tick \"Fix every locked ability\" if you'd rather it fix everything."),
         new("AbilityFix", "abilityfix.list", "What got changed", "This lists every slot that's been fixed: the job, where it is on your hotbar, what was there, and what's there now. It's handy if you ever wonder why a button looks different."),
-        new("AbilityFix", "", "You're All Set!", "Jump into a level-synced duty and the list fills up. When you leave, your hotbars go back to how they were.")
+        new("AbilityFix", "", "You're All Set!", "Jump into a level-synced duty and the list fills up. When you leave, your hotbars go back to how they were."),
+
+        new("FCBuffs", "fcbuffs.enable", "Turn It On", "Tick this and your Free Company actions get a countdown under their icon in the status bar. Nothing else about the game changes."),
+        new("FCBuffs", "fcbuffs.list", "Your Active Actions", "Every FC action you have running is listed here with its icon, tier, what it does and the time left. It only shows while you're logged in if you're in a Free Company with actions, obviously."),
+        new("FCBuffs", "fcbuffs.autoload", "Loading the Timers", "The game only shares these timers when your FC window is opened. You can open it yourself once after logging in, or tick this so Cat does it for you: it briefly opens the window out of sight when it needs it, reads the timers and closes it again. Leave it off if you prefer doing it yourself."),
+        new("FCBuffs", "fcbuffs.colors", "Make It Yours", "Prefer a colour other than the default one? Tick Custom Colours, drag the hue if you want it simple, or fine tune the text and glow if you rather it that way."),
+        new("FCBuffs", "", "You're All Set!", "Look at your status bar: your FC actions now show their time left. If a time is missing, just open your FC window once.")
     };
 
     internal static (Vector2 Min, Vector2 Max) Bounds;

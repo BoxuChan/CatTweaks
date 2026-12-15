@@ -1,6 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 using ECommons.DalamudServices;
 
@@ -14,7 +18,6 @@ internal sealed class CharacterRegistry {
 
     internal int AddedCount;
     internal int UpdatedCount;
-    internal int RemovedCount;
 
     internal CharacterRegistry(QuickLoginSettings settings, Action save) {
         _settings = settings;
@@ -33,13 +36,72 @@ internal sealed class CharacterRegistry {
     internal void ResetCounters() {
         AddedCount = 0;
         UpdatedCount = 0;
-        RemovedCount = 0;
     }
 
     private static IEnumerable<CharRef> AllCharactersOf(AccountData account) => account.Known.Concat(account.PinnedCustom).Concat(account.PinnedByRegion.Values.SelectMany(list => list)).Concat(account.Groups.SelectMany(charGroup => charGroup.Members));
 
     private AccountData? _sessionAccount;
     private AccountData? SessionAccount() => _sessionAccount != null && _settings.Accounts.Contains(_sessionAccount) ? _sessionAccount : null;
+    private string? _launcherKey;
+    internal string LauncherKey => _launcherKey ??= ReadLauncherKey();
+
+    private static string ReadLauncherKey() {
+        try {
+            var launcherFolder = Svc.PluginInterface.ConfigDirectory.Parent?.Parent;
+            var path = Path.Combine(launcherFolder!.FullName, "launcherConfigV3.json");
+
+            using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            using var json = JsonDocument.Parse(file);
+
+            var id = json.RootElement.GetProperty("CurrentAccountId").GetString()?.Trim().ToLowerInvariant();
+            if (string.IsNullOrEmpty(id)) {
+                return string.Empty;
+            }
+
+            var parts = id.Split('-');
+            if (parts.Length > 2) {
+                id = string.Join('-', parts[..^2]);
+            }
+
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..16];
+        } catch {
+            return string.Empty;
+        }
+    }
+
+    internal AccountData? AccountForLauncher(IReadOnlyList<CharRef>? lobby = null) {
+        if (LauncherKey.Length == 0 || lobby?.Count == 0) {
+            return null;
+        }
+
+        var account = _settings.Accounts.FirstOrDefault(other => other.LauncherKey == LauncherKey);
+        if (account == null) {
+            if (lobby == null && _settings.Accounts.All(other => other.LauncherKey.Length == 0)) {
+                return null;
+            }
+
+            var match = lobby == null ? null : FindMatchingAccount(lobby);
+            var active = _settings.Active;
+
+            if (match != null && match.LauncherKey.Length == 0) {
+                account = match;
+            } else if (active.Known.Count == 0 && active.LauncherKey.Length == 0) {
+                account = active;
+            } else {
+                account = _settings.CreateAccount();
+            }
+
+            account.LauncherKey = LauncherKey;
+            _save();
+        }
+
+        if (ActivateAccount(account)) {
+            _save();
+        }
+
+        _sessionAccount = account;
+        return account;
+    }
 
     private AccountData? FindMatchingAccount(IReadOnlyList<CharRef> seen) {
         AccountData? best = null;
@@ -67,7 +129,7 @@ internal sealed class CharacterRegistry {
     }
 
     internal AccountData? MergeLobbyList(IReadOnlyList<CharRef> seen, AccountData? locked) {
-        var account = locked;
+        var account = AccountForLauncher(seen) ?? locked;
         var changed = false;
 
         if (account == null) {
@@ -226,7 +288,7 @@ internal sealed class CharacterRegistry {
     }
 
     internal int RemoveMissingCharacters(AccountData account, ISet<ulong> idsSeen, ISet<ushort> coveredWorlds) {
-        if (coveredWorlds.Count == 0) {
+        if (coveredWorlds.Count == 0 || !account.Known.Any(known => idsSeen.Contains(known.ContentId))) {
             return 0;
         }
 
@@ -254,7 +316,6 @@ internal sealed class CharacterRegistry {
             _settings.LastCharacter = null;
         }
 
-        RemovedCount += gone.Count;
         _save();
 
         return gone.Count;

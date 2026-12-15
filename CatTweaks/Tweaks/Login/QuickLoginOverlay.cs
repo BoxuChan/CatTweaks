@@ -413,7 +413,7 @@ internal sealed class QuickLoginOverlay : Window {
             list.AddText(newTagMin, ImGui.ColorConvertFloat4ToU32(Theme.NewTag), newTag);
 
             if (ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(newTagMin, newTagMin + newTagSize)) {
-                ImGui.SetTooltip("New features! Open Quick Login Settings to try Visiting Another World, the Service Account picker and the maintenance option.");
+                ImGui.SetTooltip("New features! Open Quick Login/Auto Login Settings to try the Game Account picker, or check out the new FC Buffs Tweak.");
             }
         }
 

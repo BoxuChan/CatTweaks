@@ -80,6 +80,7 @@ internal sealed partial class Menu {
         AboutBullet("Hold Shift to cancel a Quick Login in progress, or to skip Auto Login while the game starts.");
         AboutBullet("The Commands page lists everything you can type in chat.");
         AboutBullet("Your settings are saved automatically even throughout crashes and reboots.");
+        AboutBullet("Quick Login keeps a separate character list for each of your game accounts and switches between them for you.");
         AboutBullet("The star in the title bar hides the corner badge, and the heart opens Ko-fi.");
 
         Heading("Help and Support");
@@ -120,6 +121,7 @@ internal sealed partial class Menu {
         "AutoLogin" => "Logs a character in by itself when the game starts, and again after an automatic restart.",
         "AutoRelaunch" => "Restarts the game after a login error, with your launcher or with Dalamud's /xlrestart.",
         "AbilityFix" => "Fixes your hotbar and abilities during level synced content.",
+        "FCBuffs" => "Shows how long your Free Company actions have left, so you never have to open the FC menu to check.",
         "LightManager" => "Change the lights of the world, player housing and various environment settings, and save your favourite looks as presets.",
         _ => string.Empty
     };
@@ -219,6 +221,7 @@ internal sealed partial class Menu {
         "AutoLogin" => "Log In After Game Start",
         "AutoRelaunch" => "Recover From Login Errors",
         "AbilityFix" => "Level Sync Hotbar Fixes",
+        "FCBuffs" => "Free Company Buff Timers",
         _ => string.Empty
     };
 

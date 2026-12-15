@@ -39,6 +39,8 @@ internal sealed class CharacterPicker : Window {
     private readonly LoginEngine _engine;
     private readonly Action _save;
 
+    private readonly AccountSelector _accountSelector = new();
+
     internal CharacterPicker(QuickLoginSettings settings, CharacterRegistry reg, LoginEngine engine, Action save) : base("Cat Tweaks  |  Character Picker###CatTweaksPicker", ImGuiWindowFlags.NoCollapse) {
         _settings = settings;
         _registry = reg;
@@ -47,7 +49,7 @@ internal sealed class CharacterPicker : Window {
 
         var scale = Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale;
 
-        Size = new Vector2(760f, 500f) * scale;
+        Size = new Vector2(760f, 620f) * scale;
         SizeCondition = ImGuiCond.FirstUseEver;
 
         SizeConstraints = new WindowSizeConstraints {
@@ -100,18 +102,41 @@ internal sealed class CharacterPicker : Window {
         }
     }
 
+    public override void OnClose() {
+        if (!_settings.SeenAccountPicker) {
+            _settings.SeenAccountPicker = true;
+            _save();
+        }
+    }
+
     public override void PreDraw() => Theme.Push();
 
     public override void PostDraw() => Theme.Pop();
 
     public override void Draw() {
+        var doneHeight = Widgets.ButtonHeight;
+
+        using (var page = ImRaii.Child("##pickerPage", new Vector2(0, -(doneHeight + ImGui.GetStyle().ItemSpacing.Y * 2f)))) {
+            if (page) {
+                DrawContent();
+            }
+        }
+
+        var doneWidth = ImGui.GetContentRegionAvail().X;
+
+        if (Widgets.IconButton("done", FontAwesomeIcon.Check, "Done", new Vector2(doneWidth, doneHeight), Theme.Primary)) {
+            _settings.FirstTimeDone = true;
+            _save();
+            IsOpen = false;
+        }
+    }
+
+    private void DrawContent() {
         SectionHeader("Character Picker");
-        ImGui.TextWrapped("These are the characters that have currently been found and saved by Cat Tweaks for your account(s).\nIn order to create shortcut, browse the list and pin the ones you want to use.");
+        ImGui.TextWrapped("These are the characters that have currently been found and saved by Cat for your account(s).\nIn order to create shortcut, browse the list and pin the ones you want to use.");
         ImGui.TextWrapped("If this list seems emptier than it should be, log onto your characters or scan all datacenters from the title screen.");
 
         Menu.Gap();
-
-        DrawAccountPicker();
 
         var canScan = !_engine.IsBusy && !Svc.ClientState.IsLoggedIn && LobbyScreens.IsOnTitleOrLoginScreens();
         var buttonHeight = Widgets.ButtonHeight;
@@ -180,66 +205,24 @@ internal sealed class CharacterPicker : Window {
 
         ImGuiComponents.HelpMarker("Sorts the list with your most recently logged-in characters first.");
 
+        Menu.Gap();
+        DrawAccountPicker();
         ImGui.Separator();
+        ImGui.Spacing();
 
-        using (var child = ImRaii.Child("##pickerList", new Vector2(0, -(buttonHeight + ImGui.GetStyle().ItemSpacing.Y * 2f)))) {
-            if (child) {
-                DrawList();
-            }
-        }
-
-        var doneWidth = ImGui.GetContentRegionAvail().X;
-
-        if (Widgets.IconButton("done", FontAwesomeIcon.Check, "Done", new Vector2(doneWidth, buttonHeight), Theme.Primary)) {
-            _settings.FirstTimeDone = true;
-            _save();
-            IsOpen = false;
-        }
-    }
-
-    private string AccountLabel(int index) {
-        var account = _settings.Accounts[index];
-        var names = string.Join(", ", account.Known.Take(2).Select(knownCharacter => knownCharacter.Name));
-
-        return $"Account {index + 1}: {(names.Length == 0 ? "No characters yet" : names)} ({account.Known.Count})";
+        DrawList();
     }
 
     private void DrawAccountPicker() {
-        var active = _settings.Active;
+        ImGui.TextColored(Theme.Accent, "Game Account");
+        ImGuiComponents.HelpMarker("Each game account keeps its own list of characters, pins and groups.\nCat switches between them for you, so you only need this if it ever picks the wrong one.\n\nCharacters found before Cat knew your account are kept in the Unbound Account list.\nIf you only play on one account, you can ignore this.");
 
-        if (_settings.Accounts.Count < 2) {
-            return;
+        if (!_settings.SeenAccountPicker) {
+            ImGui.SameLine();
+            ImGui.TextColored(Theme.NewTag, "NEW!");
         }
 
-        ImGui.SetNextItemWidth(360f);
-
-        using (var combo = ImRaii.Combo("Game Account##acct", AccountLabel(_settings.Accounts.IndexOf(active)))) {
-            if (combo) {
-                for (var i = 0; i < _settings.Accounts.Count; i++) {
-                    if (ImGui.Selectable($"{AccountLabel(i)}##acct{i}", _settings.Accounts[i] == active)) {
-                        _settings.idActiveAccount = _settings.Accounts[i].Id;
-                        _save();
-                    }
-                }
-            }
-        }
-
-        ImGuiComponents.HelpMarker("Characters are kept separately for each account. This switches automatically; only pick one here if it ever guesses wrong.");
-        ImGui.SameLine();
-
-        using (ImRaii.Disabled(!ImGui.GetIO().KeyShift)) {
-            if (ImGui.Button("Delete this List##delacct")) {
-                var index = _settings.Accounts.IndexOf(active);
-
-                _settings.Accounts.Remove(active);
-                _settings.idActiveAccount = _settings.Accounts[Math.Min(index, _settings.Accounts.Count - 1)].Id;
-                _save();
-            }
-        }
-
-        if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
-            ImGui.SetTooltip("Hold Shift and Click to delete the selected account's character list (pins and groups included).");
-        }
+        _accountSelector.Draw(_settings, _save);
     }
 
     private IEnumerable<CharRef> SortCharacters(IEnumerable<CharRef> source, bool alphabetical = false) {

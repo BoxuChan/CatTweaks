@@ -137,6 +137,8 @@ internal sealed unsafe class LoginEngine : IDisposable {
         _isTweakActive = isActive;
         _lastCharacter = settings.LastCharacter;
 
+        _registry.AccountForLauncher();
+
         _worldWait = new AdaptiveWait(1200, 2500, settings.WorldWait, value => {
             _settings.WorldWait = value;
             _save();

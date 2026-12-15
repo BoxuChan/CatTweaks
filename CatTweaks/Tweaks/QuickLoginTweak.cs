@@ -95,6 +95,12 @@ internal sealed class QuickLoginTweak : Tweak {
         Guide.MarkSince("quicklogin.picker", pickerStart, pickerWidth, buttonHeight);
 
         ImGui.TextColored(settings.FirstTimeDone ? Theme.Muted : Theme.Warn, settings.FirstTimeDone ? "Pin the characters you want a shortcut for." : "Start here: Open the picker and pin the characters you want.");
+
+        if (!settings.SeenAccountPicker) {
+            ImGui.SameLine();
+            ImGui.TextColored(Theme.NewTag, "NEW! Game Account Picker inside.");
+        }
+
         ImGui.Spacing();
 
         Menu.Heading("Overlay Layout");
@@ -221,14 +227,6 @@ internal sealed class QuickLoginTweak : Tweak {
 
         var advancedOpen = ImGui.CollapsingHeader("Advanced (optional)");
 
-        if (!settings.SeenNew) {
-            var headerMin = ImGui.GetItemRectMin();
-            var headerMax = ImGui.GetItemRectMax();
-            var newSize = ImGui.CalcTextSize("NEW!");
-
-            ImGui.GetWindowDrawList().AddText(new Vector2(headerMax.X - newSize.X - 12f, headerMin.Y + (headerMax.Y - headerMin.Y - newSize.Y) * 0.5f), ImGui.ColorConvertFloat4ToU32(Theme.NewTag), "NEW!");
-        }
-
         if (advancedOpen) {
             ImGui.Spacing();
 
@@ -287,7 +285,7 @@ internal sealed class QuickLoginTweak : Tweak {
             var serviceStart = ImGui.GetCursorScreenPos();
             var serviceWidth = ImGui.GetContentRegionAvail().X;
 
-            Menu.AccentLabel("Service Account", !settings.SeenNew);
+            Menu.AccentLabel("Service Account", false);
             DrawServiceAccountPicker("Quick");
 
             Guide.MarkSince("quicklogin.service", serviceStart, serviceWidth);
@@ -297,7 +295,7 @@ internal sealed class QuickLoginTweak : Tweak {
             var visitStart = ImGui.GetCursorScreenPos();
             var visitWidth = ImGui.GetContentRegionAvail().X;
 
-            Menu.AccentLabel("Visiting Another World", !settings.SeenNew);
+            Menu.AccentLabel("Visiting Another World", false);
 
             var visitPick = DrawVisitBehaviour("Quick", settings.VisitBehaviour);
             if (visitPick >= 0) {
@@ -312,7 +310,7 @@ internal sealed class QuickLoginTweak : Tweak {
             var maintenanceStart = ImGui.GetCursorScreenPos();
             var maintenanceWidth = ImGui.GetContentRegionAvail().X;
 
-            Menu.AccentLabel("All Worlds Maintenance", !settings.SeenNew);
+            Menu.AccentLabel("All Worlds Maintenance", false);
             ImGui.TextColored(Theme.Muted, "This setting allows you to let Cat Tweaks close the game for you if All Worlds are undergoing maintenance.");
             ImGui.Spacing();
 
