@@ -305,7 +305,7 @@ internal static unsafe class LobbyScreens {
         return firstWorld != 0 ? WorldInfo.GetDataCenter(firstWorld).idDC : 0u;
     }
 
-    internal static bool IsTitleReady() => AddonHelpers.TryGet("_TitleMenu", out var title) && new AddonMaster._TitleMenu((void*)title).IsReady;
+    internal static bool IsTitleReady() => AddonHelpers.TryGet("_TitleMenu", out var title) && new AddonMaster._TitleMenu(title).IsReady;
 
     internal static bool IsInCharSelect() => AddonHelpers.Visible("_CharaSelectListMenu");
 

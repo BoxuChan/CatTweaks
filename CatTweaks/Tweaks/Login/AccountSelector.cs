@@ -6,6 +6,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
 using Dalamud.Interface.Utility.Raii;
 
+using CatTweaks.Helpers;
 using CatTweaks.UI;
 
 namespace CatTweaks.Tweaks.Login;
@@ -16,6 +17,7 @@ internal sealed class AccountSelector {
 
     internal void Draw(QuickLoginSettings settings, Action save) {
         var active = settings.Active;
+        var viewed = settings.Viewed;
         var boxSize = new Vector2(ImGui.GetFontSize() + 14f);
         var gap = ImGui.GetStyle().ItemSpacing.X;
         var shift = ImGui.GetIO().KeyShift;
@@ -29,7 +31,7 @@ internal sealed class AccountSelector {
 
             ImGui.SameLine();
             if (Widgets.IconButton("renameSave", FontAwesomeIcon.Check, "", boxSize, Theme.Primary)) {
-                active.Name = _newName.Trim();
+                viewed.Name = _newName.Trim();
                 _renaming = false;
                 save();
             }
@@ -50,20 +52,20 @@ internal sealed class AccountSelector {
             return;
         }
 
-        var labels = settings.Accounts.Select(account => settings.AccountLabel(account)).ToList();
-        var pick = Widgets.ModernCombo("##gameAccount", settings.AccountLabel(active), labels, boxWidth);
+        string Label(AccountData account) => settings.AccountLabel(account) + (account == active ? " (In Use)" : "");
+        var pick = Widgets.ModernCombo("##gameAccount", Label(viewed), settings.Accounts.Select(Label).ToList(), boxWidth);
 
         if (pick >= 0) {
-            settings.idActiveAccount = settings.Accounts[pick].Id;
-            save();
+            settings.idViewedAccount = settings.Accounts[pick].Id;
+            ConfigStore.Refresh(settings);
         }
 
         ImGui.SameLine();
-        var canRename = active.LauncherKey.Length > 0;
+        var canRename = viewed.LauncherKey.Length > 0;
         using (ImRaii.Disabled(!canRename)) {
             if (Widgets.IconButton("renameAccount", FontAwesomeIcon.Pen, "", boxSize, Theme.Dark)) {
                 _renaming = true;
-                _newName = active.Name;
+                _newName = viewed.Name;
             }
         }
 
@@ -74,10 +76,15 @@ internal sealed class AccountSelector {
         ImGui.SameLine();
         using (ImRaii.Disabled(!shift || settings.Accounts.Count < 2)) {
             if (Widgets.IconButton("deleteAccount", FontAwesomeIcon.Times, "", boxSize, Theme.Danger)) {
-                var index = settings.Accounts.IndexOf(active);
+                var index = settings.Accounts.IndexOf(viewed);
 
-                settings.Accounts.Remove(active);
-                settings.idActiveAccount = settings.Accounts[Math.Min(index, settings.Accounts.Count - 1)].Id;
+                settings.Accounts.Remove(viewed);
+                settings.idViewedAccount = string.Empty;
+
+                if (viewed == active) {
+                    settings.idActiveAccount = settings.Accounts[Math.Min(index, settings.Accounts.Count - 1)].Id;
+                }
+
                 save();
             }
         }
@@ -86,6 +93,13 @@ internal sealed class AccountSelector {
             ImGui.SetTooltip(settings.Accounts.Count < 2 ? "You need at least two accounts to delete one." : shift ? "Delete this account's character list (pins and groups included)" : "Hold Shift and Click to delete this account's character list (pins and groups included)");
         }
 
+        ImGui.Spacing();
+
+        if (viewed == active) {
+            return;
+        }
+
+        ImGui.TextColoredWrapped(Theme.Warn, "You're only viewing this account's character list. Cat will keep on using your currently selected one so that no changes are done to your configs.");
         ImGui.Spacing();
     }
 }

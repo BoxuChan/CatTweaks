@@ -16,6 +16,7 @@ public class AccountData {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
     public string LauncherKey { get; set; } = string.Empty;
     public string Name { get; set; } = string.Empty;
+    public string LauncherUser { get; set; } = string.Empty;
     public List<CharRef> Known { get; set; } = new();
     public Dictionary<LoginRegion, List<CharRef>> PinnedByRegion { get; set; } = new();
     public List<CharRef> PinnedCustom { get; set; } = new();
@@ -41,6 +42,9 @@ public class QuickLoginSettings {
     [JsonIgnore] public Dictionary<LoginRegion, List<CharRef>> PinnedByRegion => Active.PinnedByRegion;
     [JsonIgnore] public List<CharRef> PinnedCustom => Active.PinnedCustom;
     [JsonIgnore] public List<CharGroup> Groups => Active.Groups;
+
+    [JsonIgnore] public string idViewedAccount { get; set; } = string.Empty;
+    [JsonIgnore] public AccountData Viewed => Accounts.FirstOrDefault(candidate => candidate.Id == idViewedAccount) ?? Active;
 
     [JsonIgnore]
     public AccountData Active {
@@ -75,7 +79,9 @@ public class QuickLoginSettings {
         var number = Accounts.Where(other => other.LauncherKey.Length > 0).ToList().IndexOf(account) + 1;
         var name = account.Name;
 
-        if (string.IsNullOrEmpty(name)) {
+        if (string.IsNullOrEmpty(name) && account.LauncherUser.Length > 0) {
+            name = account.LauncherUser;
+        } else if (string.IsNullOrEmpty(name)) {
             name = count == 0 ? "No characters yet" : string.Join(", ", account.Known.Take(2).Select(known => known.Name));
         }
 
@@ -134,6 +140,8 @@ public class HotbarSwapSettings {
 public class FCBuffsSettings {
     public bool Enabled { get; set; } = false;
     public bool AutoLoad { get; set; } = false;
+    public bool Reapply { get; set; } = false;
+    public List<uint> ReapplyActions { get; set; } = new();
     public bool SeenNew { get; set; } = false;
     public bool CustomColors { get; set; } = false;
     public float Hue { get; set; } = 145f;
@@ -160,9 +168,9 @@ public class Config : IPluginConfiguration {
         QuickLogin.Accounts.RemoveAll(account => account == null);
         QuickLogin.ServiceAccountNames ??= new List<string>();
         QuickLogin.CurrentWorlds ??= new Dictionary<ulong, ushort>();
-        QuickLogin.WorldWait = QuickLogin.WorldWait is >= 1200 and <= 2500 ? QuickLogin.WorldWait : 0;
-        QuickLogin.OpenWorldWait = QuickLogin.OpenWorldWait is >= 600 and <= 1500 ? QuickLogin.OpenWorldWait : 0;
-        QuickLogin.ReturnOpenWait = QuickLogin.ReturnOpenWait is >= 800 and <= 2000 ? QuickLogin.ReturnOpenWait : 0;
+        QuickLogin.WorldWait = QuickLogin.WorldWait is >= 200 and <= 1500 ? QuickLogin.WorldWait : 0;
+        QuickLogin.OpenWorldWait = QuickLogin.OpenWorldWait is >= 150 and <= 1000 ? QuickLogin.OpenWorldWait : 0;
+        QuickLogin.ReturnOpenWait = QuickLogin.ReturnOpenWait is >= 200 and <= 1200 ? QuickLogin.ReturnOpenWait : 0;
 
         foreach (var key in QuickLogin.CurrentWorlds.Where(entry => entry.Key == 0 || entry.Value == 0).Select(entry => entry.Key).ToList()) {
             QuickLogin.CurrentWorlds.Remove(key);

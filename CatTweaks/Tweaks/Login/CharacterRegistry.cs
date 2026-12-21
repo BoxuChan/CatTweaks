@@ -24,7 +24,7 @@ internal sealed class CharacterRegistry {
         _save = save;
     }
 
-    internal IReadOnlyList<CharRef> Known => _settings.Known;
+    internal IReadOnlyList<CharRef> Known => _settings.Viewed.Known;
 
     internal List<CharRef> AllKnownCharacters() {
         _ = _settings.Active;
@@ -43,9 +43,17 @@ internal sealed class CharacterRegistry {
     private AccountData? _sessionAccount;
     private AccountData? SessionAccount() => _sessionAccount != null && _settings.Accounts.Contains(_sessionAccount) ? _sessionAccount : null;
     private string? _launcherKey;
+    private string? _launcherUser;
     internal string LauncherKey => _launcherKey ??= ReadLauncherKey();
+    internal string LauncherUser => _launcherUser ??= ReadLauncherUser();
 
-    private static string ReadLauncherKey() {
+    internal static string ReadLauncherUser() {
+        var saved = Environment.GetEnvironmentVariable("CatTweaks_Username");
+
+        if (!string.IsNullOrEmpty(saved)) {
+            return saved;
+        }
+
         try {
             var launcherFolder = Svc.PluginInterface.ConfigDirectory.Parent?.Parent;
             var path = Path.Combine(launcherFolder!.FullName, "launcherConfigV3.json");
@@ -53,7 +61,7 @@ internal sealed class CharacterRegistry {
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             using var json = JsonDocument.Parse(file);
 
-            var id = json.RootElement.GetProperty("CurrentAccountId").GetString()?.Trim().ToLowerInvariant();
+            var id = json.RootElement.GetProperty("CurrentAccountId").GetString()?.Trim();
             if (string.IsNullOrEmpty(id)) {
                 return string.Empty;
             }
@@ -63,10 +71,16 @@ internal sealed class CharacterRegistry {
                 id = string.Join('-', parts[..^2]);
             }
 
-            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..16];
+            Environment.SetEnvironmentVariable("CatTweaks_Username", id);
+            return id;
         } catch {
             return string.Empty;
         }
+    }
+
+    private string ReadLauncherKey() {
+        var id = LauncherUser.ToLowerInvariant();
+        return id.Length == 0 ? string.Empty : Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(id)))[..16];
     }
 
     internal AccountData? AccountForLauncher(IReadOnlyList<CharRef>? lobby = null) {
@@ -95,7 +109,12 @@ internal sealed class CharacterRegistry {
             _save();
         }
 
-        if (ActivateAccount(account)) {
+        if (account.LauncherUser != LauncherUser) {
+            account.LauncherUser = LauncherUser;
+            _save();
+        }
+
+        if (lobby == null && ActivateAccount(account)) {
             _save();
         }
 
@@ -151,8 +170,6 @@ internal sealed class CharacterRegistry {
             }
         }
 
-        changed |= ActivateAccount(account);
-
         foreach (var lobbyChar in seen) {
             if (lobbyChar.ContentId != 0 && !string.IsNullOrWhiteSpace(lobbyChar.Name) && lobbyChar.HomeWorld != 0) {
                 changed |= AddOrUpdate(account, lobbyChar, true);
@@ -183,7 +200,6 @@ internal sealed class CharacterRegistry {
             owner = SessionAccount() ?? _settings.Active;
             changed |= AddOrUpdate(owner, current, true);
         } else {
-            changed |= ActivateAccount(owner);
             changed |= AddOrUpdate(owner, current, false);
         }
 
@@ -321,33 +337,36 @@ internal sealed class CharacterRegistry {
         return gone.Count;
     }
 
-    internal List<CharRef> PinnedFor(LoginRegion region) {
-        if (!_settings.PinnedByRegion.TryGetValue(region, out var list)) {
+    internal List<CharRef> PinnedFor(LoginRegion region, AccountData? account = null) {
+        var byRegion = (account ?? _settings.Active).PinnedByRegion;
+
+        if (!byRegion.TryGetValue(region, out var list)) {
             list = new List<CharRef>();
-            _settings.PinnedByRegion[region] = list;
+            byRegion[region] = list;
         }
 
         return list;
     }
 
-    internal bool IsPinned(CharRef chara) => _settings.PinnedCustom.Any(pinned => pinned.Same(chara));
+    internal bool IsPinned(CharRef chara) => _settings.Viewed.PinnedCustom.Any(pinned => pinned.Same(chara));
 
     internal void TogglePin(CharRef chara) {
+        var account = _settings.Viewed;
         var region = WorldInfo.GetDataCenter(chara.HomeWorld).Region;
 
         if (IsPinned(chara)) {
-            _settings.PinnedCustom.RemoveAll(pinned => pinned.Same(chara));
+            account.PinnedCustom.RemoveAll(pinned => pinned.Same(chara));
 
-            foreach (var charGroup in _settings.Groups) {
+            foreach (var charGroup in account.Groups) {
                 charGroup.Members.RemoveAll(member => member.Same(chara));
             }
 
-            foreach (var list in _settings.PinnedByRegion.Values) {
+            foreach (var list in account.PinnedByRegion.Values) {
                 list.RemoveAll(pinned => pinned.Same(chara));
             }
         } else {
-            _settings.PinnedCustom.Add(chara);
-            PinnedFor(region).Add(chara);
+            account.PinnedCustom.Add(chara);
+            PinnedFor(region, account).Add(chara);
         }
 
         _save();

@@ -220,7 +220,7 @@ internal sealed class AutoLoginTweak : Tweak {
             ImGui.Spacing();
         }
 
-        var all = (accounts.Count > 1 ? Config.QuickLogin.Active.Known : _quickLogin.Registry.AllKnownCharacters()).OrderBy(character => WorldInfo.GetWorldName(character.HomeWorld), StringComparer.OrdinalIgnoreCase).ThenBy(character => character.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        var all = (accounts.Count > 1 ? Config.QuickLogin.Viewed.Known : _quickLogin.Registry.AllKnownCharacters()).OrderBy(character => WorldInfo.GetWorldName(character.HomeWorld), StringComparer.OrdinalIgnoreCase).ThenBy(character => character.Name, StringComparer.OrdinalIgnoreCase).ToList();
 
         if (all.Count == 0) {
             ImGui.TextColored(Theme.Warn, "No characters yet. Open Quick Login's Character Picker and scan your characters first.");

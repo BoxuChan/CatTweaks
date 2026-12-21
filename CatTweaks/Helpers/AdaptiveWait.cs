@@ -15,7 +15,7 @@ internal sealed class AdaptiveWait {
         _minMs = minMs;
         _maxMs = maxMs;
         _persist = persist;
-        _currentMs = savedMs >= minMs && savedMs <= maxMs ? savedMs : maxMs;
+        _currentMs = savedMs >= minMs && savedMs <= maxMs ? savedMs : minMs;
         _savedMs = _currentMs;
     }
 

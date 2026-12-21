@@ -47,7 +47,7 @@ public class CatTweaks : IDalamudPlugin {
         _clientState = clientState;
         _playerState = playerState;
 
-        _config = _pluginInterface.GetPluginConfig() as Config ?? new Config();
+        _config = ConfigStore.Load(_pluginInterface.GetPluginConfig() as Config);
 
         try {
             var configFile = _pluginInterface.ConfigFile;
@@ -67,7 +67,11 @@ public class CatTweaks : IDalamudPlugin {
                 _config.QuickLogin.SeenAccountPicker = false;
                 _config.AutoLogin.SeenNew = false;
                 _config.FCBuffs.SeenNew = false;
-                _pluginInterface.SavePluginConfig(_config);
+                ConfigStore.Save(_config);
+            } else if (_config.Version < 4) {
+                _config.Version = 4;
+                _config.FCBuffs.SeenNew = false;
+                ConfigStore.Save(_config);
             }
         } catch { }
 
@@ -131,7 +135,7 @@ public class CatTweaks : IDalamudPlugin {
         GC.SuppressFinalize(this);
     }
 
-    private void SaveConfig() => _pluginInterface.SavePluginConfig(_config);
+    private void SaveConfig() => ConfigStore.Save(_config);
 
     private void OpenConfigUi() => _mainWindow.IsOpen = true;
 

@@ -38,7 +38,7 @@ internal sealed partial class Menu : Window, IDisposable {
     private string? _viewedNewKey;
     private ISharedImmediateTexture? _icon;
 
-    internal Menu(Config config, IReadOnlyList<Tweak> tweaks, Action saveConfig, IDalamudPluginInterface pluginInterface, ITextureProvider texture, Func<SupporterInfo?> supporter) : base("Cat Tweaks  |  v1.6.0.0###CatTweaksMain", ImGuiWindowFlags.NoScrollbar, forceMainWindow: false) {
+    internal Menu(Config config, IReadOnlyList<Tweak> tweaks, Action saveConfig, IDalamudPluginInterface pluginInterface, ITextureProvider texture, Func<SupporterInfo?> supporter) : base("Cat Tweaks  |  v1.6.1.0###CatTweaksMain", ImGuiWindowFlags.NoScrollbar, forceMainWindow: false) {
         _config = config;
         _tweaks = tweaks;
         _saveConfig = saveConfig;

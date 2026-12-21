@@ -15,11 +15,11 @@ using Dalamud.Plugin.Services;
 using ECommons.DalamudServices;
 
 using FFXIVClientStructs.FFXIV.Client.UI.Misc;
-
 using ClassJobSheet = Lumina.Excel.Sheets.ClassJob;
 using LuminaAction = Lumina.Excel.Sheets.Action;
 using SlotType = FFXIVClientStructs.FFXIV.Client.UI.Misc.RaptureHotbarModule.HotbarSlotType;
 
+using CatTweaks.Helpers;
 using CatTweaks.UI;
 
 namespace CatTweaks.Tweaks;
@@ -78,8 +78,7 @@ internal sealed unsafe partial class AbilityFixTweak : Tweak {
 
         try {
             var module = RaptureHotbarModule.Instance();
-
-            if (module != null && module->ModuleReady && !module->PvPHotbarsActive && !Svc.ClientState.IsPvP) {
+            if (module != null && module->ModuleReady && !module->PvPHotbarsActive && !PvPCheck.Active()) {
                 Restore(module);
             }
         } catch { }
@@ -166,8 +165,8 @@ internal sealed unsafe partial class AbilityFixTweak : Tweak {
     }
 
     private void DrawProblems() {
-        if (Svc.ClientState.IsPvP) {
-            ImGui.TextColored(Theme.Muted, "Ability Fix is fully disabled while you are in PvP.");
+        if (PvPCheck.Active()) {
+            ImGui.TextColored(Theme.Muted, "Ability Fix is fully disabled while you are in PvPCheck.");
         }
 
         if (_rejected.Count > 0) {
@@ -245,7 +244,7 @@ internal sealed unsafe partial class AbilityFixTweak : Tweak {
             return;
         }
 
-        if (Svc.ClientState.IsPvP) {
+        if (PvPCheck.Active()) {
             return;
         }
 

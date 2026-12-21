@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
@@ -144,6 +145,11 @@ internal sealed class QuickLoginTweak : Tweak {
 
         Menu.Heading(settings.Layout == LoginLayout.CustomGroups ? "Custom-Made Groups" : "Pinned Characters");
 
+        if (settings.Viewed != settings.Active) {
+            ImGui.TextColored(Theme.Warn, $"Viewing {settings.AccountLabel(settings.Viewed)}. Cat will keep on using your current account.");
+            ImGui.Spacing();
+        }
+
         var pinnedStart = ImGui.GetCursorScreenPos();
         var pinnedWidth = ImGui.GetContentRegionAvail().X;
 
@@ -152,7 +158,7 @@ internal sealed class QuickLoginTweak : Tweak {
                 ImGui.TextColored(Theme.Muted, "Drag the dots to reorder your groups around. Hold Shift and Click the X to remove the group.");
                 ImGui.Spacing();
 
-                DrawPinTable("custom", settings.PinnedCustom, character => _registry.TogglePin(character), true);
+                DrawPinTable("custom", settings.Viewed.PinnedCustom, character => _registry.TogglePin(character), true);
                 break;
 
             case LoginLayout.CustomGroups:
@@ -160,7 +166,7 @@ internal sealed class QuickLoginTweak : Tweak {
                 break;
 
             default:
-                var anyPinned = WorldInfo.RegionOrder.Any(region => _registry.PinnedFor(region).Count > 0);
+                var anyPinned = WorldInfo.RegionOrder.Any(region => _registry.PinnedFor(region, settings.Viewed).Count > 0);
 
                 if (!anyPinned) {
                     ImGui.TextColored(Theme.Muted, "Nothing pinned yet. Open the Character Picker and click the pin next to a character.");
@@ -169,7 +175,7 @@ internal sealed class QuickLoginTweak : Tweak {
                     ImGui.Spacing();
 
                     foreach (var region in WorldInfo.RegionOrder) {
-                        var list = _registry.PinnedFor(region);
+                        var list = _registry.PinnedFor(region, settings.Viewed);
 
                         if (list.Count == 0) {
                             continue;
@@ -367,10 +373,12 @@ internal sealed class QuickLoginTweak : Tweak {
     }
 
     private void DrawGroups(QuickLoginSettings settings) {
+        var account = settings.Viewed;
+
         ImGui.TextColored(Theme.Muted, "Each group becomes its own row on the title screen. From there, a character can be placed in several groups if you desire, so that you can order your list as much as you wish.");
         ImGui.Spacing();
 
-        if (settings.PinnedCustom.Count == 0) {
+        if (account.PinnedCustom.Count == 0) {
             ImGui.TextColored(Theme.Warn, "Pin characters in the Character Picker first, then add them to your groups here.");
             ImGui.Spacing();
         }
@@ -389,7 +397,7 @@ internal sealed class QuickLoginTweak : Tweak {
 
         using (ImRaii.Disabled(!canAdd)) {
             if (Widgets.IconButton("newgroup", FontAwesomeIcon.Plus, "New Group", new Vector2(160f, buttonHeight), Theme.Primary)) {
-                settings.Groups.Add(new CharGroup { Name = _newGroupName.Trim() });
+                account.Groups.Add(new CharGroup { Name = _newGroupName.Trim() });
                 _newGroupName = string.Empty;
                 Save();
             }
@@ -397,7 +405,7 @@ internal sealed class QuickLoginTweak : Tweak {
 
         ImGui.Spacing();
 
-        if (settings.Groups.Count == 0) {
+        if (account.Groups.Count == 0) {
             ImGui.TextColored(Theme.Muted, "No groups yet. Type a name above and press \"New Group\".");
             return;
         }
@@ -406,12 +414,12 @@ internal sealed class QuickLoginTweak : Tweak {
         ImGui.Spacing();
 
         var width = ImGui.GetContentRegionAvail().X - 2f;
-        var scope = new ReorderScope<CharGroup>(settings.Groups);
+        var scope = new ReorderScope<CharGroup>(account.Groups);
         CharGroup? delete = null;
 
-        for (var groupIndex = 0; groupIndex < settings.Groups.Count; groupIndex++) {
-            var charGroup = settings.Groups[groupIndex];
-            using var idGroup = ImRaii.PushId(System.Runtime.CompilerServices.RuntimeHelpers.GetHashCode(charGroup));
+        for (var groupIndex = 0; groupIndex < account.Groups.Count; groupIndex++) {
+            var charGroup = account.Groups[groupIndex];
+            using var idGroup = ImRaii.PushId(RuntimeHelpers.GetHashCode(charGroup));
 
             var open = !scope.IsBeingDragged(groupIndex) && !_collapsedGroups.Contains(charGroup);
             var row = Rows.Begin(width, true);
@@ -474,7 +482,7 @@ internal sealed class QuickLoginTweak : Tweak {
                 ImGui.Spacing();
                 DrawPinTable($"members{groupIndex}", charGroup.Members, character => { charGroup.Members.RemoveAll(member => member.Same(character)); Save(); }, true);
 
-                var candidates = settings.PinnedCustom.Where(character => !charGroup.Members.Any(member => member.Same(character))).ToList();
+                var candidates = account.PinnedCustom.Where(character => !charGroup.Members.Any(member => member.Same(character))).ToList();
 
                 if (candidates.Count > 0) {
                     ImGui.Spacing();
@@ -498,7 +506,7 @@ internal sealed class QuickLoginTweak : Tweak {
         }
 
         if (delete != null) {
-            settings.Groups.Remove(delete);
+            account.Groups.Remove(delete);
             _collapsedGroups.Remove(delete);
             Save();
         }

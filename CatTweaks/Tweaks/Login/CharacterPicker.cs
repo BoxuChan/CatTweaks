@@ -103,6 +103,8 @@ internal sealed class CharacterPicker : Window {
     }
 
     public override void OnClose() {
+        _settings.idViewedAccount = string.Empty;
+
         if (!_settings.SeenAccountPicker) {
             _settings.SeenAccountPicker = true;
             _save();
@@ -215,7 +217,7 @@ internal sealed class CharacterPicker : Window {
 
     private void DrawAccountPicker() {
         ImGui.TextColored(Theme.Accent, "Game Account");
-        ImGuiComponents.HelpMarker("Each game account keeps its own list of characters, pins and groups.\nCat switches between them for you, so you only need this if it ever picks the wrong one.\n\nCharacters found before Cat knew your account are kept in the Unbound Account list.\nIf you only play on one account, you can ignore this.");
+        ImGuiComponents.HelpMarker("Each game account keeps its own list of characters, pins and groups.\nCat picks the right one for you when the game starts. Choosing another one here lets you look at it, nothing changes until you press the switch button.\n\nCharacters found before Cat knew your account are kept in the Unbound Account list.\nIf you only play on one account, you can ignore this.");
 
         if (!_settings.SeenAccountPicker) {
             ImGui.SameLine();

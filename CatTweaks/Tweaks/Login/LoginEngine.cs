@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
+using Action = System.Action;
 
 using Dalamud.Bindings.ImGui;
 using Dalamud.Hooking;
@@ -17,12 +18,9 @@ using ECommons.UIHelpers.AddonMasterImplementations;
 
 using FFXIVClientStructs.FFXIV.Client.UI;
 using FFXIVClientStructs.FFXIV.Component.GUI;
-
-using CatTweaks.Helpers;
-
 using Lumina.Excel.Sheets;
 
-using Action = System.Action;
+using CatTweaks.Helpers;
 
 namespace CatTweaks.Tweaks.Login;
 
@@ -65,6 +63,8 @@ internal sealed unsafe class LoginEngine : IDisposable {
     private int _recoveryCount;
     private DateTime _lastRecoveryStart = DateTime.MinValue;
 
+    private delegate char LobbyErrorDelegate(long a1, long a2, long a3);
+    private Hook<LobbyErrorDelegate>? _lobbyErrorHook;
     private Hook<AddonSelectString.PopupMenuDerive.Delegates.ReceiveEvent>? _serviceAccountHook;
     private string? _serviceAccountText;
     private bool _serviceAccountActive;
@@ -74,9 +74,9 @@ internal sealed unsafe class LoginEngine : IDisposable {
     private uint _idPickedDC;
     private string? _pickedWorld;
     private DateTime _pickedWorldTime = DateTime.MinValue;
-    private AdaptiveWait _worldWait = new(1200, 2500);
-    private AdaptiveWait _openWorldWait = new(600, 1500);
-    private AdaptiveWait _returnOpenWait = new(800, 2000);
+    private AdaptiveWait _worldWait = new(200, 1500);
+    private AdaptiveWait _openWorldWait = new(150, 1000);
+    private AdaptiveWait _returnOpenWait = new(200, 1200);
     private long _openWorldAt;
     private long _returnOpenAt;
 
@@ -139,22 +139,28 @@ internal sealed unsafe class LoginEngine : IDisposable {
 
         _registry.AccountForLauncher();
 
-        _worldWait = new AdaptiveWait(1200, 2500, settings.WorldWait, value => {
+        _worldWait = new AdaptiveWait(200, 1500, settings.WorldWait, value => {
             _settings.WorldWait = value;
             _save();
         });
 
-        _openWorldWait = new AdaptiveWait(600, 1500, settings.OpenWorldWait, value => {
+        _openWorldWait = new AdaptiveWait(150, 1000, settings.OpenWorldWait, value => {
             _settings.OpenWorldWait = value;
             _save();
         });
 
-        _returnOpenWait = new AdaptiveWait(800, 2000, settings.ReturnOpenWait, value => {
+        _returnOpenWait = new AdaptiveWait(200, 1200, settings.ReturnOpenWait, value => {
             _settings.ReturnOpenWait = value;
             _save();
         });
 
         Svc.Framework.Update += OnUpdate;
+
+        // Thanks Bluefissure -- NoKillPlugin
+        if (Svc.SigScanner.TryScanText("40 53 48 83 EC 30 48 8B D9 49 8B C8 E8 ?? ?? ?? ?? 8B D0", out var lobbyError)) {
+            _lobbyErrorHook = Svc.Hook.HookFromAddress<LobbyErrorDelegate>(lobbyError, LobbyErrorDetour);
+            _lobbyErrorHook.Enable();
+        }
     }
 
     internal Action<CharRef>? BeforeRestart { get; set; }
@@ -173,6 +179,8 @@ internal sealed unsafe class LoginEngine : IDisposable {
 
         UnhookServiceAccount();
 
+        _lobbyErrorHook?.Disable();
+        _lobbyErrorHook?.Dispose();
         _taskManager.Abort();
         _taskManager.Dispose();
     }
@@ -814,6 +822,19 @@ internal sealed unsafe class LoginEngine : IDisposable {
         QueueLoginTasks(forceBack: false);
     }
 
+    private char LobbyErrorDetour(long a1, long a2, long a3) {
+        try {
+            var data = (byte*) a3;
+            var code = (data[0] & 0xF) > 0 ? *(uint*) (data + 8) : 0;
+
+            // 0x332C: Authentication Error (thanks Bluefissure)
+            if (IsRecoveryEnabled && code > 0 && (ushort) code != 0x332C) {
+                *(long*) (data + 8) = 0x3E80;
+            }
+        } catch { }
+
+        return _lobbyErrorHook!.Original(a1, a2, a3);
+    }
     private void EnsureServiceAccountHook() {
         if (_serviceAccountHook != null || !AddonHelpers.TryGet("SelectString", out var addon)) {
             return;
@@ -1441,7 +1462,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
 
             _clickStableTicks++;
 
-            if (_clickStableTicks < 8 || _clickStableTimer.ElapsedMilliseconds < Math.Clamp(Svc.Framework.UpdateDelta.TotalMilliseconds * 12, 200, 800)) {
+            if (_clickStableTicks < 4 || _clickStableTimer.ElapsedMilliseconds < Math.Clamp(Svc.Framework.UpdateDelta.TotalMilliseconds * 6, 100, 400)) {
                 return false;
             }
 
@@ -1473,7 +1494,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
         var onTargetDC = (targetDC != 0 && currentDC != 0 && targetDC == currentDC) || LobbyScreens.ReadCharactersOnDC().Any(character => IsSameCharacter(character, target) || string.Equals(character.Name, target.Name, StringComparison.Ordinal));
 
         if (onTargetDC && !string.IsNullOrWhiteSpace(worldName)) {
-            if (_pickedWorld == worldName && (DateTime.UtcNow - _pickedWorldTime).TotalMilliseconds < 2500) {
+            if (_pickedWorld == worldName && (DateTime.UtcNow - _pickedWorldTime).TotalMilliseconds < Math.Max(1000, _worldWait.Ms)) {
                 return false;
             }
 

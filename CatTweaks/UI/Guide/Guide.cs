@@ -43,8 +43,9 @@ internal static class Guide {
 
         new("FCBuffs", "fcbuffs.enable", "Turn It On", "Tick this and your Free Company actions get a countdown under their icon in the status bar. Nothing else about the game changes."),
         new("FCBuffs", "fcbuffs.list", "Your Active Actions", "Every FC action you have running is listed here with its icon, tier, what it does and the time left. It only shows while you're logged in if you're in a Free Company with actions, obviously."),
-        new("FCBuffs", "fcbuffs.autoload", "Loading the Timers", "The game only shares these timers when your FC window is opened. You can open it yourself once after logging in, or tick this so Cat does it for you: it briefly opens the window out of sight when it needs it, reads the timers and closes it again. Leave it off if you prefer doing it yourself."),
+        new("FCBuffs", "fcbuffs.autoload", "Loading the Timers", "The game only shares these timers while your FC window is open. You can open it yourself once after logging in, or tick \"Let Cat open my FC window to get the times\" and Cat does it for you: it opens the window off screen when a time is missing, reads it and closes it again. Leave it off if you'd rather open it yourself, the timers fill in whenever you do."),
         new("FCBuffs", "fcbuffs.colors", "Make It Yours", "Prefer a colour other than the default one? Tick Custom Colours, drag the hue if you want it simple, or fine tune the text and glow if you rather it that way."),
+        new("FCBuffs", "fcbuffs.reapply", "Reapplying Actions", "Tick this and pick up to two actions by clicking a slot. The same action can't go in both slots. Cat will open the FC window out of sight and activates them for you whenever possible. If it can't (due to missing permissions, credits or an action you don't have), you will be warned about it and it won't try again. You however get a button for you to press whenever the problem is fixed and Cat will have a go at it again."),
         new("FCBuffs", "", "You're All Set!", "Look at your status bar: your FC actions now show their time left. If a time is missing, just open your FC window once.")
     };
 

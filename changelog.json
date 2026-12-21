@@ -1,10 +1,14 @@
 [
     {
-        "version": "1.6.0.0",
-        "date": "2026-12-16",
+        "version": "1.6.1.0",
+        "date": "2026-12-21",
         "changes": [
-            "AutoLogin & QuickLogin: Improved Account Picker through detection with XIVLauncher, with a separate character list per account",
-            "FC Buffs: Remaining Time Displayed under Free Company Buffs"
+            "FC Buffs: Reapply chosen FC actions when they run out",
+            "Auto Login & Quick Login: View another account's list and configs without switching to it",
+            "Auto Login & Quick Login: Accounts are named after your XIVLauncher username",
+            "Quick Login: Lobby errors no longer close the game",
+            "Quick Login: Faster world and datacenter selection",
+            "Configuration: Running multiple game clients should no longer overwrite each other's settings"
         ]
     }
 ]
