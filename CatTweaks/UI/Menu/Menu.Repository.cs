@@ -108,14 +108,17 @@ internal sealed partial class Menu {
         ImGui.Dummy(new Vector2(size, size));
     }
 
-    private void DrawInstalledSourceBadge(InstallSource source) {
+    // "puni.sh/api/repository/veyn" and "love.puni.sh/ment.json" give "veyn" and "ment"
+    private static string PunishName(string url) => url.TrimEnd('/').Split('/')[^1].Replace(".json", string.Empty);
+
+    private void DrawInstalledSourceBadge(InstallSource source, string punishUrl = punishRepoURL, bool installed = true) {
         if (source == InstallSource.None) {
             return;
         }
 
         var (logoUrl, tip) = source switch {
             InstallSource.GitHub => (githubLogo, "Installed from GitHub Repository"),
-            InstallSource.Punish => (punishLogo, "Installed from Puni.sh Repository"),
+            InstallSource.Punish => (punishLogo, $"{(installed ? "Installed" : "Available")} from Punish Repo ({PunishName(punishUrl)})"),
             _ => (dalamudLogo, "Installed from Dalamud Official / Developer Plugin")
         };
 
@@ -324,7 +327,8 @@ internal sealed partial class Menu {
             ImGui.BeginGroup();
             ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + textColW);
 
-            DrawInstalledSourceBadge(repoSource);
+            var installedFrom = matchingInstalled.OrderByDescending(installed => installed.IsLoaded).Select(installed => RepositoryClient.GetInstalledFromURL(installed)).FirstOrDefault();
+            DrawInstalledSourceBadge(repoSource, installedFrom ?? punishRepoURL, isAnyInstalled);
 
             var exposed = matchingInstalled.FirstOrDefault(installed => installed.IsLoaded);
             var hasAnyUi = exposed != null && (exposed.HasConfigUi || exposed.HasMainUi);
@@ -378,7 +382,7 @@ internal sealed partial class Menu {
                     }
 
                     if (repoEntry.PunishDownloadCount.HasValue) {
-                        ImGui.TextUnformatted($"Puni.sh: {punishDownloads:N0}");
+                        ImGui.TextUnformatted($"Punish Repo ({PunishName(punishRepoURL)}): {punishDownloads:N0}");
                     }
 
                     if (repoEntry.OfficialDownloadCount.HasValue) {

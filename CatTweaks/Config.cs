@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Numerics;
 using System.Collections.Generic;
 using System.Linq;
@@ -137,11 +137,23 @@ public class HotbarSwapSettings {
     public List<string> SimpleOff { get; set; } = new();
 }
 
+public class RestockEntry {
+    public uint Id { get; set; }
+    public int MinStock { get; set; } = 1;
+    public int Amount { get; set; } = 1;
+}
+
 public class FCBuffsSettings {
     public bool Enabled { get; set; } = false;
     public bool AutoLoad { get; set; } = false;
     public bool Reapply { get; set; } = false;
     public List<uint> ReapplyActions { get; set; } = new();
+    public bool Restock { get; set; } = false;
+    public List<RestockEntry> RestockActions { get; set; } = new();
+    public bool RestockConfirmed { get; set; } = false;
+    public bool RestockOnCommand { get; set; } = false;
+    public bool RestockToast { get; set; } = false;
+    public int RestockRemindMinutes { get; set; } = 5;
     public bool SeenNew { get; set; } = false;
     public bool CustomColors { get; set; } = false;
     public float Hue { get; set; } = 145f;
@@ -153,6 +165,11 @@ public class Config : IPluginConfiguration {
     public int Version { get; set; } = 1;
     public bool IsEnabled { get; set; } = true;
     public bool HideBadge { get; set; } = false;
+    public bool SeenRequirements { get; set; } = false;
+    public bool ToastMovable { get; set; } = false;
+    public bool ToastHasPos { get; set; } = false;
+    public float ToastX { get; set; } = 0f;
+    public float ToastY { get; set; } = 0f;
     public QuickLoginSettings QuickLogin { get; set; } = new();
     public AutoLoginSettings AutoLogin { get; set; } = new();
     public HotbarSwapSettings HotbarSwap { get; set; } = new();

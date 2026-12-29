@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 
 using Dalamud.Game.Command;
@@ -68,8 +69,10 @@ public class CatTweaks : IDalamudPlugin {
                 _config.AutoLogin.SeenNew = false;
                 _config.FCBuffs.SeenNew = false;
                 ConfigStore.Save(_config);
-            } else if (_config.Version < 4) {
-                _config.Version = 4;
+            }
+
+            if (_config.Version < 5) {
+                _config.Version = 5;
                 _config.FCBuffs.SeenNew = false;
                 ConfigStore.Save(_config);
             }
@@ -94,6 +97,7 @@ public class CatTweaks : IDalamudPlugin {
         _quickLogin.OpenSettings = () => _mainWindow.OpenPage(_quickLogin.Id);
         _windowSystem.AddWindow(_mainWindow);
         _windowSystem.AddWindow(new GuideOverlay());
+        _windowSystem.AddWindow(new ToastOverlay(_config, SaveConfig));
 
         _pluginInterface.UiBuilder.Draw += _windowSystem.Draw;
         _pluginInterface.UiBuilder.OpenConfigUi += OpenConfigUi;
@@ -192,6 +196,10 @@ public class CatTweaks : IDalamudPlugin {
             case "stop":
             case "disable":
                 SetPluginState(false);
+                break;
+
+            case "restock":
+                _tweaks.OfType<FCBuffsTweak>().FirstOrDefault()?.RestockNow();
                 break;
 
             case "user":

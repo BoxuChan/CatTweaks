@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -43,9 +43,10 @@ internal static class Guide {
 
         new("FCBuffs", "fcbuffs.enable", "Turn It On", "Tick this and your Free Company actions get a countdown under their icon in the status bar. Nothing else about the game changes."),
         new("FCBuffs", "fcbuffs.list", "Your Active Actions", "Every FC action you have running is listed here with its icon, tier, what it does and the time left. It only shows while you're logged in if you're in a Free Company with actions, obviously."),
-        new("FCBuffs", "fcbuffs.autoload", "Loading the Timers", "The game only shares these timers while your FC window is open. You can open it yourself once after logging in, or tick \"Let Cat open my FC window to get the times\" and Cat does it for you: it opens the window off screen when a time is missing, reads it and closes it again. Leave it off if you'd rather open it yourself, the timers fill in whenever you do."),
+        new("FCBuffs", "fcbuffs.autoload", "Loading the Timers", "The game only shares these timers while your FC window is open. You can open it yourself once after logging in, or tick \"Automatically open the FC Menu\" and Cat does it for you: it opens the window off screen when a time is missing, reads it and closes it again. Leave it off if you'd rather open it yourself, the timers fill in whenever you do."),
+        new("FCBuffs", "fcbuffs.reapply", "Reapplying Actions", "Tick this and click a slot to pick up to two actions, then press Confirm Actions. Cat only starts once you confirm. When an action runs out, Cat opens the FC window out of sight and turns it back on. If it can't (missing FC rank, credits or an action you haven't unlocked) you get a note in chat and Cat stops trying until you press Try Again."),
+        new("FCBuffs", "fcbuffs.restock", "Restocking Actions", "Tick this to let Cat buy more actions for you. Press Add an Action and pick a tier and an action. Restock at is how few you want left before Cat goes shopping, and Buy to is how many you want to have after shopping. Press Confirm Actions when your list is ready, Cat only shops after that. Cat counts your stock from the FC window, travels to your GC, walks to the Quartermaster and pays with FC credits. The price shows green when you can afford it and red when you can't.\n\nYou'll need to have Lifestream & vnavmesh or Mapping the Realm installed to make it work, check the Requirements page."),
         new("FCBuffs", "fcbuffs.colors", "Make It Yours", "Prefer a colour other than the default one? Tick Custom Colours, drag the hue if you want it simple, or fine tune the text and glow if you rather it that way."),
-        new("FCBuffs", "fcbuffs.reapply", "Reapplying Actions", "Tick this and pick up to two actions by clicking a slot. The same action can't go in both slots. Cat will open the FC window out of sight and activates them for you whenever possible. If it can't (due to missing permissions, credits or an action you don't have), you will be warned about it and it won't try again. You however get a button for you to press whenever the problem is fixed and Cat will have a go at it again."),
         new("FCBuffs", "", "You're All Set!", "Look at your status bar: your FC actions now show their time left. If a time is missing, just open your FC window once.")
     };
 

@@ -39,6 +39,7 @@ internal sealed partial class Menu {
         Row("/cattweaks", "(none)", "Opens the settings window.");
         Row("/cattweaks", "on / start / enable", "Enables Cat Tweaks.");
         Row("/cattweaks", "off / stop / disable", "Disables Cat Tweaks.");
+        Row("/cattweaks", "restock", "Makes Cat restock your FC actions now.");
         Row("/cattweaks", "user / userid / id", "Prints your anonymous User ID to chat so you can copy it and send it when reporting a bug.");
 
         ImGui.EndTable();
@@ -121,7 +122,7 @@ internal sealed partial class Menu {
         "AutoLogin" => "Logs a character in by itself when the game starts, and again after an automatic restart.",
         "AutoRelaunch" => "Restarts the game after a login error, with your launcher or with Dalamud's /xlrestart.",
         "AbilityFix" => "Fixes your hotbar and abilities during level synced content.",
-        "FCBuffs" => "Shows how long your Free Company actions have left, so you never have to open the FC menu to check.",
+        "FCBuffs" => "Shows how long your Free Company actions have left, and can turn them back on and restock them for you.",
         "LightManager" => "Change the lights of the world, player housing and various environment settings, and save your favourite looks as presets.",
         _ => string.Empty
     };

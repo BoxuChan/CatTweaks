@@ -24,6 +24,7 @@ internal sealed partial class Menu : Window, IDisposable {
     private const string AboutKey = "__About";
     private const string GuideKey = "__Guide";
     private const string RepositoryKey = "__Repository";
+    private const string RequirementsKey = "__Requirements";
 
     private readonly Config _config;
     private readonly IReadOnlyList<Tweak> _tweaks;
@@ -38,7 +39,7 @@ internal sealed partial class Menu : Window, IDisposable {
     private string? _viewedNewKey;
     private ISharedImmediateTexture? _icon;
 
-    internal Menu(Config config, IReadOnlyList<Tweak> tweaks, Action saveConfig, IDalamudPluginInterface pluginInterface, ITextureProvider texture, Func<SupporterInfo?> supporter) : base("Cat Tweaks  |  v1.6.1.0###CatTweaksMain", ImGuiWindowFlags.NoScrollbar, forceMainWindow: false) {
+    internal Menu(Config config, IReadOnlyList<Tweak> tweaks, Action saveConfig, IDalamudPluginInterface pluginInterface, ITextureProvider texture, Func<SupporterInfo?> supporter) : base("Cat Tweaks  |  v1.7.0.0###CatTweaksMain", ImGuiWindowFlags.NoScrollbar, forceMainWindow: false) {
         _config = config;
         _tweaks = tweaks;
         _saveConfig = saveConfig;
@@ -54,7 +55,7 @@ internal sealed partial class Menu : Window, IDisposable {
         SizeCondition = ImGuiCond.FirstUseEver;
 
         SizeConstraints = new WindowSizeConstraints {
-            MinimumSize = new Vector2(550f, 450f) * scale,
+            MinimumSize = new Vector2(720f, 500f),
             MaximumSize = new Vector2(float.MaxValue, float.MaxValue)
         };
 
@@ -195,6 +196,7 @@ internal sealed partial class Menu : Window, IDisposable {
                 ImGui.Spacing();
 
                 IconNavItem("Guide", GuideKey, FontAwesomeIcon.Compass);
+                IconNavItem("Requirements", RequirementsKey, FontAwesomeIcon.PuzzlePiece);
             }
 
             ImGui.EndChild();
@@ -229,7 +231,7 @@ internal sealed partial class Menu : Window, IDisposable {
                 ImGui.BeginGroup();
                 ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + ImGui.GetContentRegionAvail().X - 10f);
 
-                var disabled = !_config.IsEnabled && _selected != CommandsKey && _selected != AboutKey && _selected != RepositoryKey && _selected != GuideKey;
+                var disabled = !_config.IsEnabled && _selected != CommandsKey && _selected != AboutKey && _selected != RepositoryKey && _selected != GuideKey && _selected != RequirementsKey;
 
                 if (disabled) {
                     ImGui.BeginDisabled();
@@ -250,6 +252,10 @@ internal sealed partial class Menu : Window, IDisposable {
 
                     case GuideKey:
                         DrawGuide();
+                        break;
+
+                    case RequirementsKey:
+                        DrawRequirements();
                         break;
 
                     default:
@@ -359,6 +365,7 @@ internal sealed partial class Menu : Window, IDisposable {
         "QuickLogin" => !_config.QuickLogin.SeenNew,
         "AutoLogin" => !_config.AutoLogin.SeenNew,
         "FCBuffs" => !_config.FCBuffs.SeenNew,
+        RequirementsKey => !_config.SeenRequirements,
         _ => false
     };
 
@@ -371,6 +378,9 @@ internal sealed partial class Menu : Window, IDisposable {
             _saveConfig();
         } else if (key == "FCBuffs" && !_config.FCBuffs.SeenNew) {
             _config.FCBuffs.SeenNew = true;
+            _saveConfig();
+        } else if (key == RequirementsKey && !_config.SeenRequirements) {
+            _config.SeenRequirements = true;
             _saveConfig();
         }
     }

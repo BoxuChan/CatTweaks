@@ -126,7 +126,7 @@ internal sealed class RepositoryClient : IDisposable {
         return type.Name.Contains("Dev", StringComparison.OrdinalIgnoreCase);
     }
 
-    private static string? GetInstalledFromURL(object plugin) {
+    internal static string? GetInstalledFromURL(object plugin) {
         string[] directNames = ["InstalledFromUrl", "RepositoryUrl", "RepoUrl", "SourceUrl"];
         foreach (var name in directNames) {
             if (plugin.GetFoP(name) is string direct && !string.IsNullOrWhiteSpace(direct)) {
@@ -198,7 +198,7 @@ internal sealed class RepositoryClient : IDisposable {
         return InstallSource.Dalamud;
     }
 
-    private static async Task<string?> TryFetchManifestAsync(string url, string label) {
+    private static async Task<string?> TryFetchManifestAsync(string url) {
         try {
             return await http.GetStringAsync(url).ConfigureAwait(false);
         } catch {
@@ -325,8 +325,8 @@ internal sealed class RepositoryClient : IDisposable {
         _ = Task.Run(async () => {
             try {
                 var mainTask = http.GetStringAsync(repoURL);
-                var punishTask = TryFetchManifestAsync(punishURL, "Puni.sh");
-                var dalamudTask = TryFetchManifestAsync(dalamudURL, "Official Dalamud");
+                var punishTask = TryFetchManifestAsync(punishURL);
+                var dalamudTask = TryFetchManifestAsync(dalamudURL);
 
                 await Task.WhenAll(new Task[] { mainTask, punishTask, dalamudTask }).ConfigureAwait(false);
 

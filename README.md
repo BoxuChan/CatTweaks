@@ -29,6 +29,7 @@ Every command works with any of these names: **/cattweaks**, **/cat**, **/ct** a
 - **/cattweaks**: Opens the settings window.
 - **/cattweaks [on/start/enable]**: Enables Cat Tweaks.
 - **/cattweaks [off/stop/disable]**: Disables Cat Tweaks.
+- **/cattweaks restock**: Restocks your FC actions now. Needs Restock turned on and your list confirmed.
 - **/cattweaks [userid/id/user]**: Prints your anonymous User ID to chat. Share this with @Boxu when reporting a bug.
 
 ## How to Use
@@ -53,16 +54,17 @@ Every tweak has its own page in the menu and can be switched on or off independe
 | **Auto Login**    | Logs a character in by itself when the game starts, and again after an automatic restart.                                           |
 | **Auto Relaunch** | Restarts the game after a login error that a reconnect can't fix, with your launcher or Dalamud's `/xlrestart`.                     |
 | **Ability Fix**   | Built for healers in low-level content. Puts the older version of a spell on your hotbar when a level sync locks the upgraded one.  |
+| **FC Buffs**      | Shows the time left on your Free Company actions, and can reapply and restock them for you.                                         |
 | **Light Manager** | _In development._ Change the lights of the world, your house and the sky, and save your favourite looks as presets.                 |
 
 ## Quick Login
 
-- **Character Picker:** open it from the title screen and press **Scan all data centers** to find every character on your account. Pin the ones you want a shortcut for. Characters can be grouped by data center, listed in one flat list, and sorted by server or by last login date.
-- **Your layout:** show your pinned characters **by region**, as **one list**, or in **custom groups** such as "Raid" or "Alts". Groups can be renamed and reordered by dragging.
-- **Dropdown mode:** show one dropdown instead of one button per character when a row has several.
-- **Several game accounts:** characters, pins and groups are kept separately for each game account, and Cat Tweaks switches between them by itself.
-- **Movable overlay:** drag the title screen overlay anywhere you like. Its position is remembered.
-- **Automatic reconnect:** if a login fails, Cat Tweaks tries again for you. You choose how many attempts it makes and how long it waits between them.
+- **Character Picker:** Open it from the title screen and press **Scan all Datacenters** to find every character on your account. Pin the ones you want a shortcut for. Characters can be grouped by data center, listed in one flat list, and sorted by server or by last login date.
+- **Your Layout:** Show your pinned characters **by region**, as **one list**, or in **custom groups** such as "Raid" or "Alts". Groups can be renamed and reordered by dragging.
+- **Dropdown Mode:** Show one dropdown instead of one button per character when a row has several.
+- **Several Game Accounts:** Characters, pins and groups are kept separately for each game account, and Cat Tweaks switches between them by itself. Accounts are named after your XIVLauncher username, and you can view another account's list without switching to it.
+- **Movable Overlay:** Drag the title screen overlay anywhere you like, Cat will remember where to put it.
+- **Automatic Reconnect:** If a login fails, Cat Tweaks tries again for you. You choose how many attempts it makes and how long it waits between them.
 - Hold **Shift** to cancel a login in progress.
 
 ## Auto Login
@@ -82,6 +84,36 @@ Every tweak has its own page in the menu and can be switched on or off independe
 - When a level sync locks an upgraded spell (like Cure II), the older version (Cure) takes its place in the same hotbar slot. Everything goes back when the sync ends.
 - Works with locked hotbars, and can include controller cross hotbars.
 - By default, only simple upgrades are fixed. You can turn on **Fix every locked ability** to include upgrades that add effects, like Medica II's regen.
+
+## FC Buffs
+
+- **Timers:** See the time left under each Free Company action icon in your status bar. The times come from your FC window, so open it once after logging in, or let Cat open it out of sight for you.
+- **Reapply:** Pick up to two actions (depending on your FC rank), confirm them, and Cat turns them back on when they run out. Your rank needs permission to execute company actions.
+- **Restock:** List the actions you want in stock and how low they can get. Cat travels to your GC and buys more from the Quartermaster with FC credits. Your rank needs permission to spend them. Tier III actions have to be crafted, so they can't be restocked.
+- **Your Choice:** Let Cat restock on its own, wait for `/cattweaks restock`, or ask you with a pop-up that you can move.
+- **Per-Character:** Your FC details and automation choices are remembered for each character.
+- **Custom Colours:** Change the colour of the timer text and its glow if you rather have it be different.
+
+## Requirements
+
+Only restocking needs other plugins. The **Requirements** page in the menu helps you install them.
+
+- **Lifestream** to travel to your Grand Company.
+```
+https://github.com/NightmareXIV/MyDalamudPlugins/raw/main/pluginmaster.json
+```
+
+You also need **one** of these two to walk to the Quartermaster:
+
+- **vnavmesh**
+```
+https://puni.sh/api/repository/veyn
+```
+
+- **Mapping the Realm**
+```
+https://love.puni.sh/ment.json
+```
 
 ## Support
 

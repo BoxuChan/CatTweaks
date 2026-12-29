@@ -211,7 +211,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
             return;
         }
 
-        BeginRecovery($"disconnect {code}");
+        BeginRecovery();
     }
 
     internal void Stop() {
@@ -396,7 +396,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
         if (_running && _targetCharacter != null && !_isClearingErrors && LobbyScreens.IsErrorVisible()) {
             if (IsRecoveryEnabled) {
                 if (EzThrottler.Throttle("CatTweaks.Login.ErrEpisode", 1000)) {
-                    BeginRecovery("lobby error");
+                    BeginRecovery();
                 }
             } else if (EzThrottler.Throttle("CatTweaks.Login.ErrStop", 500)) {
                 ClearErrorDialogs();
@@ -408,7 +408,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
 
         if (_running && !_taskManager.IsBusy && !_retryRequested) {
             if (_recovering && (_isTweakActive() || IsAutoRestartRequested)) {
-                BeginRecovery("stalled");
+                BeginRecovery();
             } else {
                 _running = false;
             }
@@ -475,7 +475,7 @@ internal sealed unsafe class LoginEngine : IDisposable {
         }
     }
 
-    private void BeginRecovery(string reason) {
+    private void BeginRecovery() {
         var target = _lastCharacter ?? _settings.LastCharacter;
         if (target == null) {
             return;
