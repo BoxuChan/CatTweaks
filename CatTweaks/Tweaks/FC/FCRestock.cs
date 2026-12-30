@@ -491,7 +491,7 @@ internal sealed unsafe partial class FCBuffsTweak {
         if (_remindAt != 0 && tick >= _remindAt) {
             _remindAt = 0;
 
-            if (_restockWaiting && settings.RestockToast) {
+            if (_restockWaiting && settings.RestockToast && !settings.RestockAutomatically) {
                 ShowRestockToast();
             }
         }
@@ -652,13 +652,11 @@ internal sealed unsafe partial class FCBuffsTweak {
                     return;
                 }
 
-                if ((settings.RestockOnCommand || settings.RestockToast) && !_commandRequested) {
+                if (!settings.RestockAutomatically && !_commandRequested) {
                     if (!_restockWaiting) {
                         _restockWaiting = true;
 
-                        if (settings.RestockOnCommand) {
-                            Svc.Chat.Print("[Cat Tweaks] FC Buffs: Your actions are running low. Type /cat restock when you want Cat to restock them.");
-                        }
+                        Svc.Chat.Print("[Cat Tweaks] FC Buffs: Your actions are running low. Type /cat restock when you want Cat to restock them.");
 
                         if (settings.RestockToast) {
                             ShowRestockToast();
@@ -984,7 +982,7 @@ internal sealed unsafe partial class FCBuffsTweak {
 
         ImGui.Spacing();
 
-        if (Menu.FeatureCheckbox("##FCBuffsRestock", "Restock actions at your Grand Company", "When an action on your list is almost used up, Cat goes to your Grand Company, talks to the Quartermaster and buys more with your FC credits.\n\nYou'll need Lifestream to get there, vnavmesh or Mapping the Realm to walk to the Quartermaster, an FC rank that may spend credits and enough credits. The Requirements page tells you where to get them.", ref restock, () => {
+        if (Menu.FeatureCheckbox("##FCBuffsRestock", "Restock actions at your Grand Company", "When an action on your list is almost used up, Cat tells you in chat. Type /cat restock and it goes to your Grand Company, talks to the Quartermaster and buys more with your FC credits.\n\nYou'll need Lifestream to get there, vnavmesh or Mapping the Realm to walk to the Quartermaster, an FC rank that may spend credits and enough credits. The Requirements page tells you where to get them.", ref restock, () => {
             if (!FC.SeenNew) {
                 ImGui.TextColored(Theme.NewTag, "NEW!");
             }
@@ -1002,79 +1000,95 @@ internal sealed unsafe partial class FCBuffsTweak {
         }
 
         using var disabled = ImRaii.Disabled(!restock);
-        ImGui.Spacing();
+        var automatic = FC.RestockAutomatically;
 
-        var onCommand = FC.RestockOnCommand;
+        if (automatic == false) {
+            ImGui.TextColored(Theme.Accent, "You will need to use the command /cat restock to tell Cat to go shopping.");
+            ImGui.Spacing();
+        }
+
         var toast = FC.RestockToast;
 
-        if (ImGui.Checkbox("Wait for my command##FCRestockCommand", ref onCommand)) {
-            FC.RestockOnCommand = onCommand;
+        if (ImGui.Checkbox("Restock Automatically##FCRestockAuto", ref automatic)) {
+            FC.RestockAutomatically = automatic;
+
+            if (automatic) {
+                _restockWaiting = false;
+                _stockChecked = false;
+                _nextRestock = 0;
+                _remindAt = 0;
+                Toast.Dismiss(RestockToast);
+            }
+
             Save();
         }
 
         if (ImGui.IsItemHovered()) {
-            WrappedTooltip("Cat won't go shopping on its own. It tells you in chat when your actions run low, and you type /cat restock when you want it to go.");
+            WrappedTooltip("Cat goes shopping on its own when your actions run low. Leave this off and it tells you in chat instead, then waits for /cat restock.");
         }
 
-        if (ImGui.Checkbox("Ask me with a pop-up##FCRestockToast", ref toast)) {
-            FC.RestockToast = toast;
-            Save();
-        }
-
-        if (ImGui.IsItemHovered()) {
-            WrappedTooltip("Shows a pop-up when your actions run low with buttons for you to choose from. Cat will wait for your answer, and /cat restock still works.");
-        }
-
-        ImGui.SameLine(0f, 28f);
-        ImGui.AlignTextToFramePadding();
-        using (ImRaii.Disabled(!toast)) {
-            ImGui.TextColored(Theme.Muted, "Remind me after");
-            ImGui.SameLine();
-            ImGui.SetNextItemWidth(60f);
-
-            var remind = FC.RestockRemindMinutes;
-
-            if (ImGui.InputInt("##FCRestockRemind", ref remind, 0, 0)) {
-                FC.RestockRemindMinutes = Math.Clamp(remind, 1, 120);
+        ImGui.Spacing();
+        using (ImRaii.Disabled(automatic)) {
+            if (ImGui.Checkbox("Ask me with a pop-up##FCRestockToast", ref toast)) {
+                FC.RestockToast = toast;
                 Save();
             }
 
-            if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
-                WrappedTooltip("How much time Cat waits for before showing the pop-up again after you pick Remind Me Later.");
+            if (ImGui.IsItemHovered()) {
+                WrappedTooltip("Shows a pop-up when your actions run low with buttons for you to choose from. Cat will wait for your answer, and /cat restock still works.");
             }
 
-            ImGui.SameLine();
+            ImGui.SameLine(0f, 28f);
             ImGui.AlignTextToFramePadding();
-            ImGui.TextColored(Theme.Muted, "min");
-        }
+            using (ImRaii.Disabled(!toast)) {
+                ImGui.TextColored(Theme.Muted, "Remind me after");
+                ImGui.SameLine();
+                ImGui.SetNextItemWidth(60f);
 
-        ImGui.Spacing();
+                var remind = FC.RestockRemindMinutes;
 
-        using (ImRaii.Disabled(!toast)) {
-            var movable = Config.ToastMovable;
-
-            if (Menu.FeatureCheckbox("##FCRestockToastMovable", "Let me move the pop-up", "Drag the pop-up anywhere on screen. Turn this off and it stays where you left it.\nWhile this is ticked an example pop-up is shown so you can place it.", ref movable, () => {
-                var size = ImGui.GetFrameHeight() + 4f;
-                ImGui.SetCursorPosY(ImGui.GetCursorPosY() - 2f);
-
-                using (ImRaii.Disabled(!Config.ToastHasPos)) {
-                    if (Widgets.IconButton("resettoastpos", FontAwesomeIcon.Undo, string.Empty, new Vector2(size, size), Theme.Dark)) {
-                        Config.ToastHasPos = false;
-                        Toast.ResetRequested = true;
-                        Save();
-                    }
+                if (ImGui.InputInt("##FCRestockRemind", ref remind, 0, 0)) {
+                    FC.RestockRemindMinutes = Math.Clamp(remind, 1, 120);
+                    Save();
                 }
 
                 if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
-                    ImGui.SetTooltip(Config.ToastHasPos ? "Reset Position" : "The pop-up is already at its default position");
+                    WrappedTooltip("How much time Cat waits for before showing the pop-up again after you pick Remind Me Later.");
                 }
-            })) {
-                Config.ToastMovable = movable;
-                Save();
+
+                ImGui.SameLine();
+                ImGui.AlignTextToFramePadding();
+                ImGui.TextColored(Theme.Muted, "min");
             }
 
-            if (movable && toast) {
-                Toast.Preview("FCBuffsRestockExample", "Restock FC Actions", "Your FC actions are running low. Restock them now?", "Go Now", "Remind Me Later", "No");
+            ImGui.Spacing();
+
+            using (ImRaii.Disabled(!toast)) {
+                var movable = Config.ToastMovable;
+
+                if (Menu.FeatureCheckbox("##FCRestockToastMovable", "Unlock Toast Pop-Up", "Drag the pop-up anywhere on screen. Turn this off and it stays where you left it.\nWhile this is ticked an example pop-up is shown so you can place it.", ref movable, () => {
+                    var size = ImGui.GetFrameHeight() + 4f;
+                    ImGui.SetCursorPosY(ImGui.GetCursorPosY() - 2f);
+
+                    using (ImRaii.Disabled(!Config.ToastHasPos)) {
+                        if (Widgets.IconButton("resettoastpos", FontAwesomeIcon.Undo, string.Empty, new Vector2(size, size), Theme.Dark)) {
+                            Config.ToastHasPos = false;
+                            Toast.ResetRequested = true;
+                            Save();
+                        }
+                    }
+
+                    if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
+                        ImGui.SetTooltip(Config.ToastHasPos ? "Reset Position" : "The pop-up is already at its default position");
+                    }
+                })) {
+                    Config.ToastMovable = movable;
+                    Save();
+                }
+
+                if (movable && toast && !automatic) {
+                    Toast.Preview("FCBuffsRestockExample", "Restock FC Actions", "Your FC actions are running low. Restock them now?", "Go Now", "Remind Me Later", "No");
+                }
             }
         }
 
@@ -1258,8 +1272,8 @@ internal sealed unsafe partial class FCBuffsTweak {
             ImGui.TextColored(Theme.Warn, "Add an action to get started.");
         } else if (!FC.RestockConfirmed) {
             ImGui.TextColored(Theme.Warn, "Press Confirm Actions and Cat will start.");
-        } else if (FC.RestockOnCommand || FC.RestockToast) {
-            ImGui.TextColored(Theme.Good, $"Module is ready. Cat will wait for you to say go ({(FC.RestockToast ? FC.RestockOnCommand ? "pop-up or /cat restock" : "pop-up" : "/cat restock")}).");
+        } else if (!FC.RestockAutomatically) {
+            ImGui.TextColored(Theme.Good, $"Module is ready. Cat will wait for you to say go ({(FC.RestockToast ? "pop-up" : "/cat restock")}).");
         } else {
             ImGui.TextColored(Theme.Good, "Module is ready. Cat will restock whenever an action runs low.");
         }

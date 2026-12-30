@@ -67,7 +67,7 @@ internal sealed class QuickLoginTweak : Tweak {
         var settings = Config.QuickLogin;
 
         Menu.SectionHeader("Quick Login");
-        Menu.Text("This tweak adds one-click character buttons (or dropdowns) to the title screen. You may make groups for your Submarines, Raid accounts and more, all at the reach of a simple button to log onto it without trouble. Hold Shift to cancel a login in progress.");
+        Menu.Text("This tweak adds one-click character buttons (or dropdowns) to the title screen. You can make groups for your Submarines, Raid accounts and more, all at the reach of a simple button to log onto it without trouble. Hold Shift to cancel a login in progress.");
         Menu.Gap();
 
         var enableStart = ImGui.GetCursorScreenPos();
@@ -217,7 +217,7 @@ internal sealed class QuickLoginTweak : Tweak {
             }
         }
 
-        if (Menu.FeatureCheckbox("##QuickLoginMovable", "Let me move the title screen overlay", "Drag the overlay anywhere on the title screen. Its position is remembered.", ref movable, ResetButton)) {
+        if (Menu.FeatureCheckbox("##QuickLoginMovable", "Unlock Title Screen Overlay", "Drag the overlay anywhere on the title screen. Its position is remembered.", ref movable, ResetButton)) {
             settings.OverlayMovable = movable;
             Save();
         }

@@ -151,7 +151,7 @@ public class FCBuffsSettings {
     public bool Restock { get; set; } = false;
     public List<RestockEntry> RestockActions { get; set; } = new();
     public bool RestockConfirmed { get; set; } = false;
-    public bool RestockOnCommand { get; set; } = false;
+    public bool RestockAutomatically { get; set; } = false;
     public bool RestockToast { get; set; } = false;
     public int RestockRemindMinutes { get; set; } = 5;
     public bool SeenNew { get; set; } = false;
